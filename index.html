@@ -82,6 +82,19 @@ table.ft{border-collapse:collapse;width:100%;min-width:500px;font-size:14px}
 .ck.on{background:var(--ok);border-color:var(--ok)}
 .lk.on{background:var(--red);border-color:var(--red);color:#fff}
 </style>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred=window.OneSignalDeferred||[];
+window.OneSignalDeferred.push(async function(OneSignal){
+  try{
+    const base=location.pathname.replace(/[^\/]*$/,'');
+    await OneSignal.init({appId:"703e8b3f-b0d4-447e-8888-0feb1cb5db36",safari_web_id:"web.onesignal.auto.3a869b75-1942-4792-8237-9de8041a4c17",serviceWorkerPath:base.slice(1)+'sw.js',serviceWorkerParam:{scope:base},notifyButton:{enable:false}});
+    window.__OS=OneSignal;
+    OneSignal.Notifications.addEventListener('permissionChange',()=>{try{showPushBtn()}catch(e){}});
+    showPushBtn();
+  }catch(e){console.error('OneSignal',e)}
+});
+</script>
 </head>
 <body>
 <header>
@@ -98,7 +111,7 @@ table.ft{border-collapse:collapse;width:100%;min-width:500px;font-size:14px}
 <!-- شاشة الدخول والتسجيل -->
 <section id="auth">
   <div class="tabs"><button id="ta3" class="on">📢 الإعلانات</button><button id="ta1">أنا مخدوم</button><button id="ta4">📋 المتابعة</button><button id="ta5">🏅 المواظبة</button><button id="ta2">أنا خادم</button></div>
-  <div id="a3"><div id="annPub"></div></div>
+  <div id="a3"><button class="b ok hide" id="pushBtn" style="width:100%;margin:6px 0">🔔 فعّل الإشعارات عشان توصلك الإعلانات الجديدة</button><div id="annPub"></div></div>
   <div id="a4" class="hide">
     <div class="box">
       <div class="row"><div><label class="mut">التاريخ</label><select id="pfd"></select></div><div><label class="mut">بحث بالاسم</label><input id="pfq" placeholder="اكتب اسمك"></div></div>
@@ -181,6 +194,8 @@ table.ft{border-collapse:collapse;width:100%;min-width:500px;font-size:14px}
       <input id="an_v" placeholder="رابط فيديو (يوتيوب أو غيره) - اختياري" style="direction:ltr;text-align:left">
       <div class="st" id="an_msg"></div>
       <button class="b ok" id="an_go" style="width:100%">نشر الإعلان</button>
+      <button class="b" id="an_wa" style="width:100%;margin-top:8px">📲 تنبيه المخدومين (إشعار / واتساب)</button>
+      <div id="waBox" class="box hide"></div>
     </div>
     <div id="annApp"></div>
   </div>
@@ -723,12 +738,56 @@ async function postAnn(){
     if(imgs.join('').length>=850000){toast('الصور كبيرة، قلل العدد أو اختار صور أصغر');}
     else{
       await fs.collection('announcements').add({title,text,video,images:imgs,by:n,ts:Date.now()});
-      ['an_t','an_x','an_v','an_i'].forEach(i=>$('#'+i).value='');toast('تم النشر');
+      ['an_t','an_x','an_v','an_i'].forEach(i=>$('#'+i).value='');toast('تم النشر');openWaBox(true);
     }
   }catch(e){toast('حصلت مشكلة في النشر')}
   go.disabled=false;$('#an_msg').textContent='';
 }
 $('#an_go').onclick=postAnn;
+/* ---------- تنبيه الواتساب للمخدومين بعد نشر إعلان ---------- */
+const WA_DEF='في اعلان جديد خش شوف متبقاس كسول 💪🏻🤓';
+let waSent={};
+function waList(){const seen={},out=[];members.forEach(m=>{const p=m.phone||m.phone2;const d=digits(p);if(d.length<10||seen[d])return;seen[d]=1;out.push({m,p,d})});return out}
+function openWaBox(reset){
+  const b=$('#waBox');if(!b)return;if(reset)waSent={};
+  const keep=$('#waTx')?$('#waTx').value:(ls('wamsg')||WA_DEF);
+  b.classList.remove('hide');b.textContent='';
+  const list=waList(),left=list.filter(x=>!waSent[x.d]).length;
+  const tx=el('textarea',{id:'waTx',rows:'2'});tx.value=keep;tx.addEventListener('input',()=>ls('wamsg',tx.value));
+  const url=x=>wa(x.p)+'?text='+encodeURIComponent(tx.value.trim()||WA_DEF);
+  const sendOne=x=>{waSent[x.d]=1;window.open(url(x),'_blank');openWaBox()};
+  b.append(el('b',{},'📲 نص التنبيه'),tx,
+    el('div',{class:'mut',style:'margin:4px 0 8px'},'الواتساب مابيسمحش بالإرسال التلقائي، فالرسالة بتتفتح جاهزة لكل واحد وانت بتدوس إرسال. عدد الأرقام: '+list.length+' · متبقي: '+left),
+    el('div',{style:'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px'},
+      el('button',{class:'b rd',onclick:()=>{const t=tx.value.trim()||WA_DEF;try{navigator.clipboard.writeText(t)}catch(e){}toast('اتنسخت الرسالة، الصقها في OneSignal');window.open(OS_DASH,'_blank')}},'🔔 ابعت إشعار للكل'),
+      el('button',{class:'b ok',onclick:()=>{const x=list.find(x=>!waSent[x.d]);if(!x){toast('خلصت كل الأرقام ✓');return}sendOne(x)}},'▶️ ابعت للي بعده'),
+      el('button',{class:'b',onclick:()=>{const t=tx.value.trim()||WA_DEF;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('اتنسخت الرسالة'),()=>toast('مقدرتش أنسخ'))}},'📋 نسخ الرسالة'),
+      el('button',{class:'b',onclick:()=>{waSent={};openWaBox()}},'🔄 من الأول'),
+      el('button',{class:'b',onclick:()=>b.classList.add('hide')},'إغلاق')));
+  const box=el('div',{style:'max-height:260px;overflow:auto'});
+  list.forEach(x=>box.append(el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-top:1px solid var(--line)'},
+    el('span',{},(waSent[x.d]?'✅ ':'')+x.m.name),
+    el('a',{class:'ph',href:url(x),target:'_blank',rel:'noopener',onclick:()=>{waSent[x.d]=1;setTimeout(()=>openWaBox(),400)}},waSent[x.d]?'تاني':'ابعت'))));
+  b.append(box);
+}
+$('#an_wa').onclick=()=>openWaBox(true);
+/* ---------- إشعارات OneSignal ---------- */
+function showPushBtn(){
+  const b=$('#pushBtn');if(!b||!window.__OS)return;
+  let ok=false;try{ok=window.__OS.Notifications.permission===true}catch(e){}
+  b.classList.toggle('hide',ok);
+}
+$('#pushBtn').onclick=async()=>{
+  const O=window.__OS;if(!O){toast('الإشعارات مش متاحة دلوقتي، جرب تاني');return}
+  try{
+    if(!O.Notifications.isPushSupported()){toast('على الآيفون لازم تثبّت التطبيق على الشاشة الرئيسية الأول');return}
+    await O.Notifications.requestPermission();showPushBtn();
+    if(O.Notifications.permission)toast('اتفعّلت الإشعارات ✓');
+  }catch(e){toast('حصلت مشكلة في تفعيل الإشعارات')}
+};
+const OS_DASH='https://dashboard.onesignal.com/apps/703e8b3f-b0d4-447e-8888-0feb1cb5db36/notifications';
+
+
 if(fs)fs.collection('announcements').orderBy('ts','desc').limit(20).onSnapshot(s=>{annErr=false;anns=s.docs.map(d=>Object.assign({id:d.id},d.data()));renderAnn()},()=>{annErr=true;renderAnn()});
 renderAnn();
 
