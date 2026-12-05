@@ -88,7 +88,7 @@ window.OneSignalDeferred=window.OneSignalDeferred||[];
 window.OneSignalDeferred.push(async function(OneSignal){
   try{
     const base=location.pathname.replace(/[^\/]*$/,'');
-    await OneSignal.init({appId:"703e8b3f-b0d4-447e-8888-0feb1cb5db36",safari_web_id:"web.onesignal.auto.3a869b75-1942-4792-8237-9de8041a4c17",serviceWorkerPath:base.slice(1)+'sw.js',serviceWorkerParam:{scope:base},notifyButton:{enable:false}});
+    await OneSignal.init({appId:"fed5ce39-5d66-479b-9dfe-d85e4a251812",safari_web_id:"web.onesignal.auto.37a647a2-1bdc-46a8-a505-4f4cc6400a46",serviceWorkerPath:base.slice(1)+'sw.js',serviceWorkerParam:{scope:base},notifyButton:{enable:false}});
     window.__OS=OneSignal;
     OneSignal.Notifications.addEventListener('permissionChange',()=>{try{showPushBtn()}catch(e){}});
     showPushBtn();
@@ -785,7 +785,7 @@ $('#pushBtn').onclick=async()=>{
     if(O.Notifications.permission)toast('اتفعّلت الإشعارات ✓');
   }catch(e){toast('حصلت مشكلة في تفعيل الإشعارات')}
 };
-const OS_DASH='https://dashboard.onesignal.com/apps/703e8b3f-b0d4-447e-8888-0feb1cb5db36/notifications';
+const OS_DASH='https://dashboard.onesignal.com/apps/fed5ce39-5d66-479b-9dfe-d85e4a251812/notifications';
 
 
 if(fs)fs.collection('announcements').orderBy('ts','desc').limit(20).onSnapshot(s=>{annErr=false;anns=s.docs.map(d=>Object.assign({id:d.id},d.data()));renderAnn()},()=>{annErr=true;renderAnn()});
