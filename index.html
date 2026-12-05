@@ -92,7 +92,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
     window.__OS=OneSignal;
     OneSignal.Notifications.addEventListener('permissionChange',()=>{try{showPushBtn()}catch(e){}});
     showPushBtn();
-  }catch(e){console.error('OneSignal',e)}
+  }catch(e){window.__OSerr=String((e&&e.message)||e);console.error('OneSignal',e)}
 });
 </script>
 </head>
@@ -111,7 +111,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
 <!-- شاشة الدخول والتسجيل -->
 <section id="auth">
   <div class="tabs"><button id="ta3" class="on">📢 الإعلانات</button><button id="ta1">أنا مخدوم</button><button id="ta4">📋 المتابعة</button><button id="ta5">🏅 المواظبة</button><button id="ta2">أنا خادم</button></div>
-  <div id="a3"><button class="b ok hide" id="pushBtn" style="width:100%;margin:6px 0">🔔 فعّل الإشعارات عشان توصلك الإعلانات الجديدة</button><div id="annPub"></div></div>
+  <div id="a3"><button class="b ok" id="pushBtn" style="width:100%;margin:6px 0">🔔 فعّل الإشعارات عشان توصلك الإعلانات الجديدة</button><div id="annPub"></div></div>
   <div id="a4" class="hide">
     <div class="box">
       <div class="row"><div><label class="mut">التاريخ</label><select id="pfd"></select></div><div><label class="mut">بحث بالاسم</label><input id="pfq" placeholder="اكتب اسمك"></div></div>
@@ -778,7 +778,7 @@ function showPushBtn(){
   b.classList.toggle('hide',ok);
 }
 $('#pushBtn').onclick=async()=>{
-  const O=window.__OS;if(!O){toast('الإشعارات مش متاحة دلوقتي، جرب تاني');return}
+  const O=window.__OS;if(!O){toast(window.__OSerr?'الإشعارات مش شغالة: '+window.__OSerr:'الإشعارات لسه بتتحمّل أو متمنوعة (مانع إعلانات؟)، جرب تاني بعد ثواني');return}
   try{
     if(!O.Notifications.isPushSupported()){toast('على الآيفون لازم تثبّت التطبيق على الشاشة الرئيسية الأول');return}
     await O.Notifications.requestPermission();showPushBtn();
