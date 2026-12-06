@@ -113,15 +113,6 @@ window.OneSignalDeferred.push(async function(OneSignal){
 <section id="auth">
   <div class="tabs"><button id="ta3" class="on">📢 الإعلانات</button><button id="ta1">أنا مخدوم</button><button id="ta4">📋 المتابعة</button><button id="ta5">🏅 المواظبة</button><button id="ta2">أنا خادم</button></div>
   <div id="a3">
-    <div id="annLock" class="box hide" style="text-align:center">
-      <div class="big">🔒 الإعلانات للمخدومين المسجلين</div>
-      <p class="mut">سجّل بياناتك الأول عشان تقدر تشوف الإعلانات.</p>
-      <button class="b ok" id="lkReg" style="width:100%">📝 سجّل بياناتك</button>
-      <div class="mut" style="margin:14px 0 4px">اتسجلت قبل كده؟ اكتب رقم تليفونك اللي سجلته:</div>
-      <input id="lkPh" inputmode="tel" placeholder="رقم التليفون">
-      <div class="err" id="lkErr"></div>
-      <button class="b" id="lkGo" style="width:100%">تأكيد</button>
-    </div>
     <div id="annOpen"><button class="b ok" id="pushBtn" style="width:100%;margin:6px 0">🔔 فعّل الإشعارات عشان توصلك الإعلانات الجديدة</button><div id="annPub"></div></div>
   </div>
   <div id="a4" class="hide">
@@ -136,6 +127,23 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <div id="pstr"></div>
   </div>
   <div id="a1" class="box hide">
+    <div id="chBox">
+      <div class="big">أهلاً بيك 🌹</div>
+      <p class="mut">اختار:</p>
+      <button class="b ok" id="chOld" style="width:100%;margin:4px 0">✅ اتسجلت قبل كده</button>
+      <button class="b" id="chNew" style="width:100%;margin:4px 0">📝 أول مرة، هسجّل بياناتي</button>
+    </div>
+    <div id="lkBox" class="hide">
+      <div class="big">الدخول برقم التليفون</div>
+      <p class="mut">اكتب رقم تليفونك اللي سجلته:</p>
+      <input id="lkPh" inputmode="tel" placeholder="رقم التليفون">
+      <div class="err" id="lkErr"></div>
+      <button class="b ok" id="lkGo" style="width:100%">دخول</button>
+      <button class="b hide" id="lkToReg" style="width:100%;margin-top:6px">📝 سجّل بياناتك</button>
+      <div class="acts"><button class="b" id="lkBack">← رجوع</button></div>
+    </div>
+    <div id="regBox" class="hide">
+    <div class="acts" id="rgBackRow"><button class="b" id="rgBack">← رجوع</button></div>
     <div class="big">تسجيل بيانات جديد</div>
     <input id="rn" placeholder="الاسم بالكامل *">
     <div class="row"><input id="rp" inputmode="tel" placeholder="رقم التليفون *"><input id="rp2" inputmode="tel" placeholder="رقم إضافي (اختياري)"></div>
@@ -147,6 +155,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <div class="err" id="rerr"></div>
     <button class="b ok" id="rsend" style="width:100%">تسجيل</button>
     <div id="rdone" class="mut hide" style="margin-top:8px">✓ اتسجلت بياناتك يا حبيبي، ربنا يباركك. الخادم هيتواصل معاك قريب. وتقدر دلوقتي تشوف الإعلانات من تاب 📢.</div>
+    </div>
   </div>
   <div id="a2" class="box hide">
     <div class="big">دخول الخدام</div>
@@ -252,8 +261,8 @@ window.OneSignalDeferred.push(async function(OneSignal){
         <div class="acts"><button class="b rd" id="dbtn">وزّع المخدومين</button></div>
       </details>
       <details style="margin-top:10px"><summary class="mut">🔓 السماح للمخدومين بالإعلانات</summary>
-        <p class="mut">اللي بيسجل من التطبيق الإعلانات بتتفتحله لوحدها. أما اللي كانوا مسجلين قبل التحديث ده (أو اللي اتضافوا بالاستيراد)، دوس الزرار مرة واحدة عشان يقدروا يدخلوا برقم تليفونهم.</p>
-        <div class="acts"><button class="b ok" id="regSync">سماح لكل المخدومين المسجلين</button></div>
+        <p class="mut">الموضوع بيتم لوحده: أول ما أي خادم يفتح التطبيق، أرقام كل المخدومين المسجلين بتتفتحلهم الإعلانات تلقائياً من غير ما تعمل حاجة. الزرار ده للتأكيد اليدوي بس لو حبيت.</p>
+        <div class="acts"><button class="b ok" id="regSync">🔄 مزامنة أرقام المخدومين الآن</button></div>
       </details>
       <details style="margin-top:10px"><summary class="mut">استيراد قائمة / نسخة احتياطية</summary>
         <div class="box" style="margin:8px 0">
@@ -332,24 +341,30 @@ try{
 
 /* ---------- الإعلانات للمسجلين بس ---------- */
 const isReg=()=>ls('reg')==='1';
-function applyGate(){const r=isReg();$('#annLock').classList.toggle('hide',r);$('#annOpen').classList.toggle('hide',!r)}
+function applyGate(){const r=isReg();['ta3','ta4','ta5'].forEach(i=>$('#'+i).classList.toggle('hide',!r));showStep(r?'regBox':'chBox');$('#rgBackRow').classList.toggle('hide',r)}
+function showStep(n){['chBox','lkBox','regBox'].forEach(i=>$('#'+i).classList.toggle('hide',i!==n));if(n==='lkBox'){$('#lkErr').textContent='';$('#lkToReg').classList.add('hide')}}
 async function phHash(p){const d=digits(p).slice(-10),t='kharouf:'+d;
   try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
   catch(e){let h=5381;for(const c of t)h=((h<<5)+h+c.charCodeAt(0))>>>0;return 'x'+h.toString(16)}}
-async function markReg(p1,p2){ls('reg','1');applyGate();
-  try{for(const p of [p1,p2]){if(p&&digits(p).length>=8)await fs.collection('pub_reg').doc(await phHash(p)).set({ts:Date.now()})}}catch(e){}}
+async function markReg(p1,p2){ls('reg','1');applyGate();authTab(3);toast('اتسجلت بياناتك ✓');
+  try{for(const p of [p1,p2]){if(p&&digits(p).length>=8)await fs.collection('pub_reg').doc(await phHash(p)).set({ts:Date.now(),ok:true})}}catch(e){}}
 
 /* ---------- الدخول والتسجيل ---------- */
 function authTab(n){[1,2,3,4,5].forEach(i=>{$('#a'+i).classList.toggle('hide',i!==n);$('#ta'+i).classList.toggle('on',i===n)})}
 $('#ta1').onclick=()=>authTab(1);$('#ta2').onclick=()=>authTab(2);$('#ta3').onclick=()=>authTab(3);$('#ta4').onclick=()=>authTab(4);$('#ta5').onclick=()=>authTab(5);applyGate();authTab(isReg()?3:1);
-$('#lkReg').onclick=()=>authTab(1);
-$('#lkGo').onclick=async()=>{const e=$('#lkErr');e.textContent='';const p=$('#lkPh').value.trim();
+$('#chOld').onclick=()=>{showStep('lkBox');$('#lkPh').focus()};
+$('#chNew').onclick=()=>showStep('regBox');
+$('#lkBack').onclick=()=>showStep('chBox');
+$('#rgBack').onclick=()=>showStep('chBox');
+$('#lkToReg').onclick=()=>{$('#rp').value=$('#lkPh').value.trim();showStep('regBox')};
+$('#lkGo').onclick=async()=>{const e=$('#lkErr');e.textContent='';$('#lkToReg').classList.add('hide');const p=$('#lkPh').value.trim();
   if(digits(p).length<8){e.textContent='اكتب رقم التليفون صح';return}
   if(!fs){e.textContent='مفيش اتصال دلوقتي';return}
   try{const d=await fs.collection('pub_reg').doc(await phHash(p)).get();
-    if(d.exists){ls('reg','1');$('#lkPh').value='';applyGate()}
-    else e.textContent='الرقم ده مش لاقيه متسجل. دوس «سجّل بياناتك» الأول.'}
+    if(d.exists){ls('reg','1');$('#lkPh').value='';applyGate();authTab(3)}
+    else{e.textContent='رقمك مش موجود. راجعه تاني، أو سجّل بياناتك من الأول.';$('#lkToReg').classList.remove('hide')}}
   catch(x){e.textContent='حصلت مشكلة، جرب تاني'}};
+$('#lkPh').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lkGo').click()});
 $('#rsend').onclick=async()=>{
   if(!fs)return;
   const name=$('#rn').value.trim(),phone=$('#rp').value.trim(),address=$('#ra').value.trim();
@@ -404,7 +419,7 @@ function resyncPubFuAll(){
   const ds=new Set();members.forEach(m=>Object.keys(m.fu||{}).forEach(k=>{if(/^d\d{8}$/.test(k))ds.add(k.slice(1,5)+'-'+k.slice(5,7)+'-'+k.slice(7,9))}));
   [...ds].sort().reverse().slice(0,12).forEach(d=>syncPubFu(d));
 }
-function renderAll(){computeStreaks();renderVisit();renderAtt();renderMembers();renderFu();renderLikes();syncPubStreak();resyncPubFuAll()}
+function renderAll(){clearTimeout(autoApprove.t);autoApprove.t=setTimeout(autoApprove,4000);computeStreaks();renderVisit();renderAtt();renderMembers();renderFu();renderLikes();syncPubStreak();resyncPubFuAll()}
 const TT={1:'الافتقاد',2:'الحضور',3:'المخدومين',4:'المواظبة',5:'الإعلانات',6:'المتابعة',7:'الإعجابات'};
 function openDrawer(){$('#drawer').classList.add('open');$('#ov').classList.remove('hide')}
 function closeDrawer(){$('#drawer').classList.remove('open');$('#ov').classList.add('hide')}
@@ -898,13 +913,25 @@ if(fs){
 }
 renderPubFu();renderPubStreak();
 
+/* مزامنة تلقائية: أي خادم يفتح التطبيق، أرقام المخدومين بتتسجل في قايمة الإعلانات */
+let apprBusy=false;
+async function autoApprove(){
+  if(apprBusy||!isSrv||!fs||!members.length)return;apprBusy=true;
+  try{
+    const done=new Set((ls('regDone')||'').split(',').filter(Boolean)),todo=new Set();
+    for(const m of members)for(const p of [m.phone,m.phone2]){if(p&&digits(p).length>=8){const h=await phHash(p);if(!done.has(h))todo.add(h)}}
+    const arr=[...todo];if(!arr.length)return;
+    for(let i=0;i<arr.length;i+=400){const b=fs.batch();arr.slice(i,i+400).forEach(h=>b.set(fs.collection('pub_reg').doc(h),{ts:Date.now(),ok:true}));await b.commit()}
+    arr.forEach(h=>done.add(h));ls('regDone',[...done].join(','));
+  }catch(e){}finally{apprBusy=false}
+}
 /* ---------- فتح الإعلانات للمخدومين المسجلين من قبل ---------- */
 $('#regSync').onclick=async()=>{
   const hs=new Set();for(const m of members){for(const p of [m.phone,m.phone2]){if(p&&digits(p).length>=8)hs.add(await phHash(p))}}
   if(!hs.size){toast('مفيش أرقام');return}
   if(!confirm('هتتفتح الإعلانات لـ '+hs.size+' رقم. تكمل؟'))return;
   const arr=[...hs];
-  try{for(let i=0;i<arr.length;i+=400){const b=fs.batch();arr.slice(i,i+400).forEach(h=>b.set(fs.collection('pub_reg').doc(h),{ts:Date.now()}));await b.commit()}toast('تم ✓ '+arr.length+' رقم')}
+  try{for(let i=0;i<arr.length;i+=400){const b=fs.batch();arr.slice(i,i+400).forEach(h=>b.set(fs.collection('pub_reg').doc(h),{ts:Date.now(),ok:true}));await b.commit()}toast('تم ✓ '+arr.length+' رقم')}
   catch(e){toast('حصلت مشكلة. اتأكد إنك حدّثت القواعد في Firebase')}
 };
 
