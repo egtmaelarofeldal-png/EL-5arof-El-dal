@@ -81,6 +81,7 @@ table.ft{border-collapse:collapse;width:100%;min-width:500px;font-size:14px}
 .ck{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:18px;color:#fff;padding:0}
 .ck.on{background:var(--ok);border-color:var(--ok)}
 .lk.on{background:var(--red);border-color:var(--red);color:#fff}
+.pwrap{position:relative}.pwrap input{padding-left:46px}.eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;font-size:20px;cursor:pointer;padding:4px 8px;line-height:1}
 </style>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>
@@ -111,7 +112,18 @@ window.OneSignalDeferred.push(async function(OneSignal){
 <!-- شاشة الدخول والتسجيل -->
 <section id="auth">
   <div class="tabs"><button id="ta3" class="on">📢 الإعلانات</button><button id="ta1">أنا مخدوم</button><button id="ta4">📋 المتابعة</button><button id="ta5">🏅 المواظبة</button><button id="ta2">أنا خادم</button></div>
-  <div id="a3"><button class="b ok" id="pushBtn" style="width:100%;margin:6px 0">🔔 فعّل الإشعارات عشان توصلك الإعلانات الجديدة</button><div id="annPub"></div></div>
+  <div id="a3">
+    <div id="annLock" class="box hide" style="text-align:center">
+      <div class="big">🔒 الإعلانات للمخدومين المسجلين</div>
+      <p class="mut">سجّل بياناتك الأول عشان تقدر تشوف الإعلانات.</p>
+      <button class="b ok" id="lkReg" style="width:100%">📝 سجّل بياناتك</button>
+      <div class="mut" style="margin:14px 0 4px">اتسجلت قبل كده؟ اكتب رقم تليفونك اللي سجلته:</div>
+      <input id="lkPh" inputmode="tel" placeholder="رقم التليفون">
+      <div class="err" id="lkErr"></div>
+      <button class="b" id="lkGo" style="width:100%">تأكيد</button>
+    </div>
+    <div id="annOpen"><button class="b ok" id="pushBtn" style="width:100%;margin:6px 0">🔔 فعّل الإشعارات عشان توصلك الإعلانات الجديدة</button><div id="annPub"></div></div>
+  </div>
   <div id="a4" class="hide">
     <div class="box">
       <div class="row"><div><label class="mut">التاريخ</label><select id="pfd"></select></div><div><label class="mut">بحث بالاسم</label><input id="pfq" placeholder="اكتب اسمك"></div></div>
@@ -120,7 +132,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <div class="mut" style="margin:6px 0">المتابعة بيسجلها الخدام بس، وهنا للمشاهدة فقط.</div>
   </div>
   <div id="a5" class="hide">
-    <div class="box mut">اللي حضر <b>4 اجتماعات ورا بعض أو أكتر</b> بيظهر اسمه هنا. ربنا يباركهم 🌹</div>
+    <div class="box mut">اللي حضر <b>4 جمعات ورا بعض أو أكتر</b> بيظهر اسمه هنا. ربنا يباركهم 🌹</div>
     <div id="pstr"></div>
   </div>
   <div id="a1" class="box hide">
@@ -134,11 +146,11 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <div class="row3"><select id="rby"></select><select id="rbm"></select><select id="rbd"></select></div>
     <div class="err" id="rerr"></div>
     <button class="b ok" id="rsend" style="width:100%">تسجيل</button>
-    <div id="rdone" class="mut hide" style="margin-top:8px">✓ اتسجلت بياناتك يا حبيبي، ربنا يباركك. الخادم هيتواصل معاك قريب.</div>
+    <div id="rdone" class="mut hide" style="margin-top:8px">✓ اتسجلت بياناتك يا حبيبي، ربنا يباركك. الخادم هيتواصل معاك قريب. وتقدر دلوقتي تشوف الإعلانات من تاب 📢.</div>
   </div>
   <div id="a2" class="box hide">
     <div class="big">دخول الخدام</div>
-    <input id="pw" type="password" placeholder="كلمة سر الخدام">
+    <div class="pwrap"><input id="pw" type="password" placeholder="كلمة سر الخدام" autocomplete="current-password"><button type="button" class="eye" id="pwEye" aria-label="إظهار كلمة السر">👁️</button></div>
     <div class="err" id="perr"></div>
     <button class="b rd" id="lg" style="width:100%">دخول</button>
   </div>
@@ -217,7 +229,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
   </div>
 
   <div id="p4" class="hide">
-    <div class="box mut">اللي حضر <b>4 اجتماعات ورا بعض أو أكتر</b> بيظهر هنا. أي غياب بيقطع العدّ ويبدأ من جديد.</div>
+    <div class="box mut">اللي حضر <b>4 جمعات ورا بعض أو أكتر</b> بيظهر هنا. المواظبة بتتحسب على يوم الجمعة بس، وأي غياب بيقطع العدّ ويبدأ من جديد.</div>
     <div class="big" id="s4t"></div><div id="s4"></div>
     <div class="big" style="margin-top:12px" id="s3t"></div><div id="s3"></div>
   </div>
@@ -238,6 +250,10 @@ window.OneSignalDeferred.push(async function(OneSignal){
         <textarea id="dist" rows="4" placeholder="أخ فادي&#10;أخ ايهاب&#10;أخ بيشوي"></textarea>
         <label class="mut"><input type="checkbox" id="distAll" style="width:auto;margin-inline-end:6px">إعادة توزيع الكل (حتى اللي ليهم خادم)</label>
         <div class="acts"><button class="b rd" id="dbtn">وزّع المخدومين</button></div>
+      </details>
+      <details style="margin-top:10px"><summary class="mut">🔓 السماح للمخدومين بالإعلانات</summary>
+        <p class="mut">اللي بيسجل من التطبيق الإعلانات بتتفتحله لوحدها. أما اللي كانوا مسجلين قبل التحديث ده (أو اللي اتضافوا بالاستيراد)، دوس الزرار مرة واحدة عشان يقدروا يدخلوا برقم تليفونهم.</p>
+        <div class="acts"><button class="b ok" id="regSync">سماح لكل المخدومين المسجلين</button></div>
       </details>
       <details style="margin-top:10px"><summary class="mut">استيراد قائمة / نسخة احتياطية</summary>
         <div class="box" style="margin:8px 0">
@@ -314,9 +330,26 @@ try{
   sb.textContent='مش قادر يتصل بخدمة Firebase. اتأكد من الإنترنت، وجرّب تفتح الرابط من Safari أو Chrome مباشرة، وأوقف مانع الإعلانات لو شغال.';
 }
 
+/* ---------- الإعلانات للمسجلين بس ---------- */
+const isReg=()=>ls('reg')==='1';
+function applyGate(){const r=isReg();$('#annLock').classList.toggle('hide',r);$('#annOpen').classList.toggle('hide',!r)}
+async function phHash(p){const d=digits(p).slice(-10),t='kharouf:'+d;
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+  catch(e){let h=5381;for(const c of t)h=((h<<5)+h+c.charCodeAt(0))>>>0;return 'x'+h.toString(16)}}
+async function markReg(p1,p2){ls('reg','1');applyGate();
+  try{for(const p of [p1,p2]){if(p&&digits(p).length>=8)await fs.collection('pub_reg').doc(await phHash(p)).set({ts:Date.now()})}}catch(e){}}
+
 /* ---------- الدخول والتسجيل ---------- */
 function authTab(n){[1,2,3,4,5].forEach(i=>{$('#a'+i).classList.toggle('hide',i!==n);$('#ta'+i).classList.toggle('on',i===n)})}
-$('#ta1').onclick=()=>authTab(1);$('#ta2').onclick=()=>authTab(2);$('#ta3').onclick=()=>authTab(3);$('#ta4').onclick=()=>authTab(4);$('#ta5').onclick=()=>authTab(5);authTab(3);
+$('#ta1').onclick=()=>authTab(1);$('#ta2').onclick=()=>authTab(2);$('#ta3').onclick=()=>authTab(3);$('#ta4').onclick=()=>authTab(4);$('#ta5').onclick=()=>authTab(5);applyGate();authTab(isReg()?3:1);
+$('#lkReg').onclick=()=>authTab(1);
+$('#lkGo').onclick=async()=>{const e=$('#lkErr');e.textContent='';const p=$('#lkPh').value.trim();
+  if(digits(p).length<8){e.textContent='اكتب رقم التليفون صح';return}
+  if(!fs){e.textContent='مفيش اتصال دلوقتي';return}
+  try{const d=await fs.collection('pub_reg').doc(await phHash(p)).get();
+    if(d.exists){ls('reg','1');$('#lkPh').value='';applyGate()}
+    else e.textContent='الرقم ده مش لاقيه متسجل. دوس «سجّل بياناتك» الأول.'}
+  catch(x){e.textContent='حصلت مشكلة، جرب تاني'}};
 $('#rsend').onclick=async()=>{
   if(!fs)return;
   const name=$('#rn').value.trim(),phone=$('#rp').value.trim(),address=$('#ra').value.trim();
@@ -325,6 +358,7 @@ $('#rsend').onclick=async()=>{
   if(birth===null){$('#rerr').textContent='كمّل تاريخ الميلاد (سنة وشهر ويوم) أو سيبه فاضي';return}
   $('#rerr').textContent='';
   try{await fs.collection('members').add({name,phone,phone2:$('#rp2').value.trim(),address,confessor:$('#rc').value.trim(),education:$('#re').value.trim().slice(0,80),birth,servant:'',code:'',createdAt:Date.now()});
+    markReg(phone,$('#rp2').value.trim());
     ['rn','rp','rp2','ra','rc','re'].forEach(i=>$('#'+i).value='');setBirth('rb','');$('#rdone').classList.remove('hide')}
   catch(e){$('#rerr').textContent='حصلت مشكلة، جرب تاني'}
 };
@@ -334,6 +368,7 @@ $('#lg').onclick=async()=>{
   catch(e){$('#perr').textContent=e.code==='auth/too-many-requests'?'محاولات كتير، استنى شوية وجرب تاني':'كلمة السر غلط'}
 };
 $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lg').click()});
+$('#pwEye').onclick=()=>{const p=$('#pw'),show=p.type==='password';p.type=show?'text':'password';$('#pwEye').textContent=show?'🙈':'👁️';$('#pwEye').setAttribute('aria-label',show?'إخفاء كلمة السر':'إظهار كلمة السر')};
 $('#out').onclick=()=>auth.signOut();
 
 /* ---------- حالة التطبيق ---------- */
@@ -384,12 +419,20 @@ $('#me').value=ls('me');
 function ageOf(b){const [y,mo,d]=b.split('-').map(Number),n=new Date();let a=n.getFullYear()-y;if(n.getMonth()+1<mo||(n.getMonth()+1===mo&&n.getDate()<d))a--;return a}
 function extra(m){const p=[];if(m.confessor)p.push('أب الاعتراف: '+m.confessor);if(m.education)p.push('المؤهل: '+m.education);
   if(/^\d{4}-\d{2}-\d{2}$/.test(m.birth||'')){const [y,mo,d]=m.birth.split('-');p.push('🎂 '+(+d)+'/'+(+mo)+'/'+y+' ('+ageOf(m.birth)+' سنة)')}
-  if(streakMap[m.id])p.push('🏅 مواظب '+streakMap[m.id]+' مرات متتالية');
+  if(streakMap[m.id])p.push('🏅 مواظب '+streakMap[m.id]+' جمعات متتالية');
   return p.length?el('div',{class:'mut'},p.join(' · ')):null}
 let streakMap={},streakAll={},meetCount=0;
+const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'');
+const dow=d=>new Date(d+'T00:00:00Z').getUTCDay();
+const addDays=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const prevFri=d=>addDays(d,-((dow(d)+2)%7));
+const MEET_MIN=3; /* الجمعة بتتحسب اجتماع لو اتسجل فيها 3 حضور أو أكتر */
+let meetDates=[];
 function computeStreaks(){
-  const dates=[...new Set(attAll.map(a=>a.date))].sort(),ps=new Set(attAll.map(a=>a.mid+'|'+a.date));streakMap={};
-  streakAll={};meetCount=dates.length;
+  const cnt={},ps=new Set();
+  attAll.forEach(a=>{if(isDate(a.date)&&dow(a.date)===5){cnt[a.date]=(cnt[a.date]||0)+1;ps.add(a.mid+'|'+a.date)}});
+  const dates=Object.keys(cnt).filter(d=>cnt[d]>=MEET_MIN).sort();
+  meetDates=dates;streakMap={};streakAll={};meetCount=dates.length;
   members.forEach(m=>{let n=0;for(let i=dates.length-1;i>=0;i--){if(ps.has(m.id+'|'+dates[i]))n++;else break}streakAll[m.id]=n;if(n>=4)streakMap[m.id]=n});
 }
 function noteLine(m){
@@ -456,8 +499,17 @@ $('#ff').onchange=e=>{st.f=e.target.value;renderVisit()};
 $('#q').oninput=e=>{st.q=e.target.value;renderVisit()};
 
 /* ---------- الحضور والغياب ---------- */
+const askSkip={};
 async function present(m){const n=meName();if(!n)return;
-  try{await fs.collection('attendance').doc(st.adate+'_'+m.id).set({mid:m.id,date:st.adate,by:n,ts:Date.now()});$('#amsg').textContent='✓ اتسجل حضور: '+m.name}catch(e){toast('حصلت مشكلة في الحفظ')}}
+  let d=st.adate;const w=isDate(d)?dow(d):5;
+  if(w!==5&&!askSkip[d]){
+    if(w===6||w===0){const f=prevFri(d);
+      if(confirm('التاريخ ده '+(w===6?'يوم السبت':'يوم الأحد')+' ('+d+').\n\nده كان المفروض حضر يوم الجمعة ('+f+') صح؟\n\nموافق = صح، يتسجل يوم الجمعة\nإلغاء = لا، يتسجل يوم '+d+' زي ما هو')){d=f;st.adate=f;$('#adt').value=f;renderAtt()}
+      else askSkip[d]=1;
+    }else if(!confirm('اليوم ده ('+d+') مش جمعة، ومش هيتحسب في المواظبة.\nتسجّل الحضور فيه برضه؟'))return;
+    else askSkip[d]=1;
+  }
+  try{await fs.collection('attendance').doc(d+'_'+m.id).set({mid:m.id,date:d,by:n,ts:Date.now()});$('#amsg').textContent='✓ اتسجل حضور: '+m.name+' (يوم '+d+')'}catch(e){toast('حصلت مشكلة في الحفظ')}}
 async function unpresent(m){try{await fs.collection('attendance').doc(st.adate+'_'+m.id).delete()}catch(e){toast('حصلت مشكلة')}}
 $('#adt').value=st.adate;
 $('#adt').onchange=e=>{st.adate=e.target.value||today();renderAtt()};
@@ -467,7 +519,7 @@ function streakCard(m,n,good){
   const acts=el('div',{class:'acts'},phones(m));
   if(good&&m.phone)acts.append(el('a',{class:'ph',target:'_blank',rel:'noopener',href:wa(m.phone)+'?text='+encodeURIComponent('ربنا يباركك يا '+m.name+' على مواظبتك على اجتماع الخروف الضال 🌹')},'🎉 تهنئة'));
   return el('div',{class:'box m '+(good?'done':'no')},el('div',{},el('span',{class:'nm'},m.name),el('span',{class:'code'},m.code||'...')),
-    el('div',{class:'st'},good?'🏅 حضر '+n+' اجتماعات ورا بعض':'حضر 3 اجتماعات ورا بعض — كلموه يحضر الاجتماع الجاي'),
+    el('div',{class:'st'},good?'🏅 حضر '+n+' جمعات ورا بعض':'حضر 3 جمعات ورا بعض — كلموه يحضر الجمعة الجاية'),
     el('div',{class:'mut'},'الخادم: '+srvOf(m)),noteLine(m),acts);
 }
 function renderStreak(){
@@ -477,7 +529,7 @@ function renderStreak(){
   $('#s4t').textContent='🏅 مواظبين ('+l.length+')';
   $('#s3t').textContent='قربوا يوصلوا 4 ('+nr.length+')';
   const a=$('#s4'),b=$('#s3');a.textContent='';b.textContent='';
-  if(!l.length)a.append(el('div',{class:'box mut'},meetCount<4?'لسه مفيش 4 اجتماعات متسجلة (المسجل '+meetCount+').':'لسه مفيش حد حضر 4 ورا بعض.'));
+  if(!l.length)a.append(el('div',{class:'box mut'},meetCount<4?'لسه مفيش 4 جمعات متسجلة (المسجل '+meetCount+').':'لسه مفيش حد حضر 4 ورا بعض.'));
   l.forEach(m=>a.append(streakCard(m,streakMap[m.id],true)));
   nr.forEach(m=>b.append(streakCard(m,3,false)));
 }
@@ -488,10 +540,10 @@ function renderAtt(){
   $('#atxt').textContent='حضر '+pres.length+' من '+members.length+' — غايب '+abs.length;
   $('#abar').style.width=(members.length?pres.length/members.length*100:0)+'%';
   const al=$('#alerts');al.textContent='';
-  const dates=[...new Set(attAll.map(a=>a.date))].sort().slice(-3);
+  const dates=meetDates.slice(-3);
   if(dates.length===3){
     const miss=members.filter(m=>!attAll.some(a=>a.mid===m.id&&dates.includes(a.date)));
-    if(miss.length)al.append(el('div',{class:'alert'},el('b',{},'⚠ غايبين آخر 3 اجتماعات ('+miss.length+'): '),miss.map(m=>m.name+' ('+(m.code||'')+')').join('، ')));
+    if(miss.length)al.append(el('div',{class:'alert'},el('b',{},'⚠ غايبين آخر 3 جمعات ('+miss.length+'): '),miss.map(m=>m.name+' ('+(m.code||'')+')').join('، ')));
   }
   const ab=$('#absent');ab.textContent='';
   abs.forEach(m=>ab.append(el('div',{class:'box m no'},el('div',{},el('span',{class:'nm'},m.name),el('span',{class:'code'},m.code||'...')),el('div',{class:'mut'},'الخادم: '+srvOf(m)),noteLine(m),el('div',{class:'acts'},phones(m),el('button',{class:'b ok',onclick:()=>present(m)},'حضر')))));
@@ -836,8 +888,8 @@ let pubStr=[],pubErr=false;
 function renderPubStreak(){
   const b=$('#pstr');b.textContent='';
   if(pubErr)b.append(el('div',{class:'box mut'},'مش قادر يحمّل البيانات دلوقتي.'));
-  else if(!pubStr.length)b.append(el('div',{class:'box mut'},'لسه مفيش حد حضر 4 اجتماعات ورا بعض.'));
-  pubStr.forEach(x=>b.append(el('div',{class:'box m done'},el('span',{class:'nm'},x.n),el('div',{class:'st'},'🏅 حضر '+x.c+' اجتماعات ورا بعض'))));
+  else if(!pubStr.length)b.append(el('div',{class:'box mut'},'لسه مفيش حد حضر 4 جمعات ورا بعض.'));
+  pubStr.forEach(x=>b.append(el('div',{class:'box m done'},el('span',{class:'nm'},x.n),el('div',{class:'st'},'🏅 حضر '+x.c+' جمعات ورا بعض'))));
 }
 if(fs){
   fs.collection('pub_followup').orderBy('date','desc').limit(12).onSnapshot(s=>{pubFu=s.docs.map(d=>d.data()).filter(d=>d.v===2);renderPubFu()},()=>{});
@@ -845,6 +897,16 @@ if(fs){
   fs.collection('pub_meta').doc('streak').onSnapshot(s=>{pubErr=false;pubStr=s.exists?(s.data().list||[]):[];renderPubStreak()},()=>{pubErr=true;renderPubStreak()});
 }
 renderPubFu();renderPubStreak();
+
+/* ---------- فتح الإعلانات للمخدومين المسجلين من قبل ---------- */
+$('#regSync').onclick=async()=>{
+  const hs=new Set();for(const m of members){for(const p of [m.phone,m.phone2]){if(p&&digits(p).length>=8)hs.add(await phHash(p))}}
+  if(!hs.size){toast('مفيش أرقام');return}
+  if(!confirm('هتتفتح الإعلانات لـ '+hs.size+' رقم. تكمل؟'))return;
+  const arr=[...hs];
+  try{for(let i=0;i<arr.length;i+=400){const b=fs.batch();arr.slice(i,i+400).forEach(h=>b.set(fs.collection('pub_reg').doc(h),{ts:Date.now()}));await b.commit()}toast('تم ✓ '+arr.length+' رقم')}
+  catch(e){toast('حصلت مشكلة. اتأكد إنك حدّثت القواعد في Firebase')}
+};
 
 /* ---------- توزيع المخدومين على الخدام ---------- */
 $('#dbtn').onclick=async()=>{
