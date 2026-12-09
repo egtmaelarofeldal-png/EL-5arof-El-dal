@@ -273,6 +273,8 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <div id="lkList"></div>
   </div>
 
+  <div id="p10" class="hide"><div class="acts"><button class="b" id="pfBack">← رجوع للمخدومين</button></div><div id="pfBox"></div></div>
+
   <div id="p8" class="hide">
     <div class="box"><div class="big" id="pdT"></div><div class="mut">اقبل كل واحد لوحده، أو اقبل الكل بضغطة. المرفوض بيروح سلة المحذوفات ومكتوب جنبه إنه ماتمش الموافقة عليه.</div>
       <div class="acts"><button class="b ok" id="pdAll">✓ قبول الكل</button></div></div>
@@ -495,11 +497,11 @@ function resyncPubFuAll(){
   const ds=new Set();members.forEach(m=>Object.keys(m.fu||{}).forEach(k=>{if(/^d\d{8}$/.test(k))ds.add(k.slice(1,5)+'-'+k.slice(5,7)+'-'+k.slice(7,9))}));
   [...ds].sort().reverse().slice(0,12).forEach(d=>syncPubFu(d));
 }
-function renderAll(){clearTimeout(autoApprove.t);autoApprove.t=setTimeout(autoApprove,4000);computeStreaks();renderVisit();renderAtt();renderMembers();renderFu();renderLikes();syncPubStreak();resyncPubFuAll();renderPending();renderRank();backfillVisits();syncPubPoints()}
+function renderAll(){clearTimeout(autoApprove.t);autoApprove.t=setTimeout(autoApprove,4000);computeStreaks();renderVisit();renderAtt();renderMembers();renderFu();renderLikes();syncPubStreak();resyncPubFuAll();renderPending();renderRank();backfillVisits();syncPubPoints();if(profId&&!$('#p10').classList.contains('hide'))renderProfile()}
 const TT={1:'الافتقاد',2:'الحضور',3:'المخدومين',4:'المواظبة',5:'الإعلانات',6:'المتابعة وحضور الصلاة والاجتماع',7:'الإعجابات',8:'طلبات الانضمام',9:'ترتيب النقاط'};
 function openDrawer(){$('#drawer').classList.add('open');$('#ov').classList.remove('hide')}
 function closeDrawer(){$('#drawer').classList.remove('open');$('#ov').classList.add('hide')}
-function tab(n){[1,2,3,4,5,6,7,8,9].forEach(i=>{$('#p'+i).classList.toggle('hide',i!==n);$('#t'+i).classList.toggle('on',i===n)});$('#curTitle').textContent=TT[n];closeDrawer();scrollTo(0,0)}
+function tab(n){$('#p10').classList.add('hide');[1,2,3,4,5,6,7,8,9].forEach(i=>{$('#p'+i).classList.toggle('hide',i!==n);$('#t'+i).classList.toggle('on',i===n)});$('#curTitle').textContent=TT[n];closeDrawer();scrollTo(0,0)}
 [1,2,3,4,5,6,7,8,9].forEach(i=>$('#t'+i).onclick=()=>tab(i));
 $('#menuBtn').onclick=openDrawer;$('#dclose').onclick=closeDrawer;$('#ov').onclick=closeDrawer;
 addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
@@ -825,6 +827,59 @@ async function renderAch(){
   }
 }
 
+/* ---------- بروفايل المخدوم ---------- */
+let profId=null,profVisits=null;
+const fmtD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ordW=n=>['الأول','التاني','التالت','الرابع','الخامس','السادس'][n-1]||String(n);
+function fuFirst(){let f='';members.forEach(m=>Object.keys(m.fu||{}).forEach(k=>{if(!/^d\d{8}$/.test(k))return;const x=m.fu[k];if(!x.pray&&!x.after)return;const d=k.slice(1,5)+'-'+k.slice(5,7)+'-'+k.slice(7,9);if(!f||d<f)f=d}));return f}
+async function openProfile(id){
+  profId=id;profVisits=null;
+  [1,2,3,4,5,6,7,8,9].forEach(i=>$('#p'+i).classList.add('hide'));$('#p10').classList.remove('hide');
+  closeDrawer();scrollTo(0,0);$('#curTitle').textContent='بروفايل المخدوم';renderProfile();
+  try{const q=await fs.collection('visits').where('mid','==',id).get();profVisits=q.docs.map(d=>d.data()).sort((a,b)=>(b.date||'').localeCompare(a.date||''))}catch(e){profVisits=[]}
+  if(profId===id)renderProfile()}
+$('#pfBack').onclick=()=>{profId=null;tab(3)};
+function renderProfile(){
+  const b=$('#pfBox');if(!b)return;const m=members.find(x=>x.id===profId)||trash.find(x=>x.id===profId);b.textContent='';
+  if(!m){b.append(el('div',{class:'box mut'},'المخدوم ده مبقاش موجود.'));return}
+  const s=pts(m);
+  b.append(el('div',{class:'box'},el('div',{},el('span',{class:'nm'},m.name),el('span',{class:'code'},m.code||'...')),
+    m.address?el('div',{class:'mut'},'📍 '+m.address):null,extra(m),
+    m.createdAt?el('div',{class:'mut'},'📅 اتسجل: '+fdate(fmtD(new Date(m.createdAt)))):null,
+    el('div',{class:'mut'},'الخادم: '+srvOf(m)),noteLine(m),visitLine(m),
+    m.ptsFrom?el('div',{class:'st',style:'color:var(--warn)'},'⚠ النقاط متصفّرة من '+m.ptsFrom):null,
+    rwT(s).length?el('div',{class:'st'},rwT(s).join(' · ')):null,
+    el('div',{class:'acts'},phones(m))));
+  const v=profVisits,okc=v?v.filter(x=>x.status==='تم').length:0;
+  b.append(el('div',{class:'box'},el('div',{class:'big'},'🏠 سجل الافتقاد'+(v?' ('+okc+' افتقاد ناجح)':'')),
+    v===null?el('div',{class:'mut'},'بيحمّل...'):!v.length?el('div',{class:'mut'},'لسه ماتفتقدش.'):
+    v.map(x=>el('div',{style:'padding:6px 0;border-top:1px solid var(--line)'},el('b',{},fdate(x.date)),
+      el('div',{class:'mut'},(x.status==='تم'?'✅ تم الافتقاد':'📵 لم يرد')+' — '+(x.by||'')),x.note?el('div',{class:'mut'},'📝 '+x.note):null))));
+  const f=m.fu||{},rows=new Map();
+  Object.keys(f).forEach(k=>{if(/^d\d{8}$/.test(k))rows.set(k.slice(1,5)+'-'+k.slice(5,7)+'-'+k.slice(7,9),{p:f[k].pray?1:0,a:f[k].after?1:0})});
+  const bd=m.createdAt?fmtD(new Date(m.createdAt)):'',g=fuFirst();
+  let st=g&&bd?(bd>g?bd:g):(g||bd);const fr=[...rows.keys()].sort()[0];if(fr&&(!st||fr<st))st=fr;
+  if(st){const t=today(),d=new Date(st+'T12:00:00');while(d.getDay()!==5)d.setDate(d.getDate()+1);for(;fmtD(d)<=t;d.setDate(d.getDate()+7)){const k=fmtD(d);if(!rows.has(k))rows.set(k,{p:0,a:0})}}
+  const [by,bm]=cm.split('-').map(Number),pidx=ym=>{const [y,mo]=ym.split('-').map(Number);return Math.floor(((y-by)*12+(mo-bm))/3)};
+  const tIdx=pidx(today().slice(0,7)),P={},cnt=d=>(m.ptsFrom&&d<m.ptsFrom)?0:rows.get(d).p+rows.get(d).a;
+  [...rows.keys()].sort().forEach(d=>{const ym=d.slice(0,7),i=pidx(ym);P[i]=P[i]||{};P[i][ym]=P[i][ym]||[];P[i][ym].push(d)});
+  const pb=el('div',{class:'box'},el('div',{class:'big'},'📊 النقاط'),
+    el('div',{style:'font-size:30px;font-weight:700;color:var(--ok)'},s.all+' نقطة لحد دلوقتي'),
+    el('div',{class:'mut'},'مجموع الفترة الحالية ('+cMonths().map(x=>MONTHS[+x.slice(5)-1]).join(' ← ')+'): '+s.win+' نقطة'));
+  const ks=Object.keys(P).map(Number).sort((a,b)=>b-a);
+  if(!ks.length)pb.append(el('div',{class:'mut'},'لسه مفيش نقاط متسجلة.'));
+  ks.forEach(i=>{let ptot=0;
+    const body=Object.keys(P[i]).sort().map(ym=>{let mt=0;
+      const lines=P[i][ym].map(d=>{const r=rows.get(d),n=cnt(d),day=+d.slice(8);mt+=n;
+        return el('div',{style:'padding:4px 0;border-top:1px solid var(--line)'+(n?'':';color:var(--mut)')},'الأسبوع '+ordW(Math.ceil(day/7))+' ('+day+'/'+(+ym.slice(5))+'): ',el('b',{},n+' نقطة'),
+          el('span',{class:'mut'},' — صلاة '+(r.p?'✓':'✗')+' · اجتماع '+(r.a?'✓':'✗')+(m.ptsFrom&&d<m.ptsFrom?' (قبل التصفير)':'')))});
+      ptot+=mt;
+      return el('div',{style:'margin-top:8px'},el('div',{class:'st'},MONTHS[+ym.slice(5)-1]+' '+ym.slice(0,4)+' — مجموع الشهر: '+mt+' نقطة'),lines)});
+    const d0=new Date(by,bm-1+i*3,1),d1=new Date(by,bm-1+i*3+2,1);
+    const det=el('details',{style:'margin-top:8px'},el('summary',{style:'font-weight:700;padding:6px 0'},'📅 الفترة: '+MONTHS[d0.getMonth()]+' '+d0.getFullYear()+' ← '+MONTHS[d1.getMonth()]+' '+d1.getFullYear()+' — المجموع: '+ptot+' نقطة'),body);
+    if(i===tIdx)det.open=true;pb.append(det)});
+  b.append(pb)}
+
 /* ---------- المخدومين ---------- */
 function clearForm(){editing=null;['fn','fp','fp2','fa','fv','fc','fe'].forEach(i=>$('#'+i).value='');setBirth('fb','');$('#ftitle').textContent='إضافة مخدوم'}
 $('#cn').onclick=clearForm;
@@ -913,19 +968,28 @@ function renderMembers(){
   const q=$('#mq').value.trim().toLowerCase(),box=$('#mlist');box.textContent='';
   const vis=members.filter(m=>!q||((m.name||'')+' '+(m.code||'')+' '+(m.phone||'')).toLowerCase().includes(q));
   $('#mc').textContent='العدد: '+members.length+(q?' — النتائج: '+vis.length:'');
-  vis.forEach(m=>box.append(el('div',{class:'box'},el('div',{},el('span',{class:'nm'},m.name),el('span',{class:'code'},m.code||'...')),
+  vis.forEach(m=>box.append(el('div',{class:'box',style:'cursor:pointer',onclick:e=>{if(!e.target.closest('button,a'))openProfile(m.id)}},el('div',{},el('span',{class:'nm'},m.name),el('span',{class:'code'},m.code||'...')),
     m.address?el('div',{class:'mut'},'📍 '+m.address):null,extra(m),visitLine(m),el('div',{class:'mut'},'الخادم: '+srvOf(m)),noteLine(m),el('div',{class:'acts'},phones(m)),
     el('div',{class:'acts'},
+      el('button',{class:'b ok',onclick:()=>openProfile(m.id)},'👤 البروفايل'),
       el('button',{class:'b',onclick:()=>{editing=m.id;$('#fn').value=m.name||'';$('#fp').value=m.phone||'';$('#fp2').value=m.phone2||'';$('#fa').value=m.address||'';$('#fv').value=m.servant||'';$('#fc').value=m.confessor||'';$('#fe').value=m.education||'';setBirth('fb',m.birth);$('#ftitle').textContent='تعديل: '+m.name;scrollTo({top:0,behavior:'smooth'})}},'تعديل'),
       el('button',{class:'b rd',onclick:()=>softDelete(m)},'حذف')))));
 }
 
 /* ---------- سلة المحذوفات ---------- */
 async function softDelete(m){
-  if(!confirm('نقل '+m.name+' لسلة المحذوفات؟ تقدر ترجعه بعدين.'))return;
-  try{await fs.collection('members').doc(m.id).update({deleted:true,deletedAt:Date.now(),deletedBy:$('#me').value.trim()||''});toast('اتنقل لسلة المحذوفات')}catch(e){toast('حصلت مشكلة')}
+  if(!confirm('حذف '+m.name+'؟\nهيتنقل لسلة المحذوفات، ومش هيقدر يشوف أي حاجة في التطبيق غير لما يسجّل بياناته كلها من الأول ويتوافق عليه تاني.'))return;
+  try{const b=fs.batch(),hs=[];
+    b.update(fs.collection('members').doc(m.id),{deleted:true,deletedAt:Date.now(),deletedBy:$('#me').value.trim()||''});
+    for(const p of [m.phone,m.phone2])if(p&&digits(p).length>=8){const h=await phHash(p);hs.push(h);b.delete(fs.collection('pub_reg').doc(h))}
+    await b.commit();
+    ls('regDone',(ls('regDone')||'').split(',').filter(x=>x&&!hs.includes(x)).join(','));
+    toast('اتحذف واتقفل عليه التطبيق')}catch(e){toast('حصلت مشكلة')}
 }
-async function restoreMember(m){try{await fs.collection('members').doc(m.id).update({deleted:false,deletedAt:0,deletedBy:'',rejected:false,status:'approved'});toast('اترجع '+m.name)}catch(e){toast('حصلت مشكلة')}}
+async function restoreMember(m){try{const b=fs.batch();
+  b.update(fs.collection('members').doc(m.id),{deleted:false,deletedAt:0,deletedBy:'',rejected:false,status:'approved'});
+  for(const p of [m.phone,m.phone2])if(p&&digits(p).length>=8)b.set(fs.collection('pub_reg').doc(await phHash(p)),{ts:Date.now(),ok:true});
+  await b.commit();toast('اترجع '+m.name)}catch(e){toast('حصلت مشكلة')}}
 async function purgeMember(m){if(!confirm('حذف '+m.name+' نهائياً؟ مفيش رجوع بعد كده.'))return;try{await fs.collection('members').doc(m.id).delete()}catch(e){toast('حصلت مشكلة')}}
 function renderTrash(){
   $('#trashT').textContent='🗑 المحذوفين ('+trash.length+')';
@@ -1071,7 +1135,7 @@ const OS_DASH='https://dashboard.onesignal.com/apps/fed5ce39-5d66-479b-9dfe-d85e
 
 
 const pubUn=[];const P=(q,a,b)=>pubUn.push(q.onSnapshot(a,b));
-function startPubA(){if(!fs)return;P(fs.collection('announcements').orderBy('ts','desc').limit(20),s=>{annErr=false;anns=s.docs.map(d=>Object.assign({id:d.id},d.data()));renderAnn()},()=>{annErr=true;renderAnn()})}
+function startPubA(){if(!fs)return;P(fs.collection('announcements').orderBy('ts','desc').limit(20),s=>{annErr=false;anns=s.docs.map(d=>Object.assign({id:d.id},d.data()));renderAnn()},e=>{annErr=true;renderAnn();if(e&&e.code==='permission-denied'&&isReg())ensureClaim()})}
 renderAnn();
 
 /* ---------- نشر المتابعة والمواظبة للمخدومين (قراءة فقط) ---------- */
