@@ -83,6 +83,14 @@ table.ft{border-collapse:collapse;width:100%;min-width:500px;font-size:14px}
 .lk.on{background:var(--red);border-color:var(--red);color:#fff}
 .pwrap{position:relative}.pwrap input{padding-left:46px}.eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;font-size:20px;cursor:pointer;padding:4px 8px;line-height:1}
 .cn th{font-size:12px;padding:5px 3px}.cn td.zero{color:var(--mut)}.cn td.sm{background:var(--okbg);color:var(--ok)}.cn .num{font-size:20px;font-weight:700;line-height:1.1}.cn .of{font-size:11px;color:var(--mut);font-weight:400}.cn td.full .num{color:var(--ok)}.cn td.zero .num{color:var(--mut);font-weight:400}table.cn{min-width:520px}
+@media(max-width:600px){
+.ft .n{min-width:88px;max-width:112px;padding-inline:5px;font-size:12px}
+.ft .n b{font-size:12px;line-height:1.3;display:block}
+.ft .n small{font-size:10px;line-height:1.3}
+.ft th,.ft td{padding:5px 2px}.ft th{font-size:11px}
+.ck{width:30px;height:30px;font-size:16px}
+table.ft{min-width:340px}table.ft.cn{min-width:470px}
+}
 </style>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>
@@ -98,7 +106,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
 });
 </script>
 </head>
-<body>
+<body class="locked">
 <header>
   <img id="logo" src="icon-192.png" alt="الخروف الضال" width="104" height="104" style="object-fit:cover;border-radius:50%;border:3px solid #d9aa55;box-shadow:0 2px 8px rgba(0,0,0,.35)" onerror="this.style.display='none';document.getElementById('fb').style.display='inline-block'">
   <img id="gLogo" class="gl" src="logo.png" alt="شعار كنيسة مارجرجس" width="68" height="68">
@@ -156,7 +164,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
       <div class="acts"><button class="b" id="lkBack">← رجوع</button></div>
     </div>
     <div id="waitBox" class="hide">
-      <div class="big">⏳ طلبك عند الخادم</div>
+      <div class="big">🔒 طلبك منتظر موافقة الخادم</div>
       <p class="mut" id="waitTx"></p>
       <button class="b ok" id="waitChk" style="width:100%">🔄 اتأكد من الموافقة</button>
       <div class="acts"><button class="b" id="waitCancel">إلغاء الانتظار</button></div>
@@ -384,28 +392,41 @@ try{
 
 /* ---------- الإعلانات للمسجلين بس ---------- */
 const isReg=()=>ls('reg')==='1';
-function applyGate(){const r=isReg();['ta3','ta4','ta5'].forEach(i=>$('#'+i).classList.toggle('hide',!r));$('#auth .tabs').classList.toggle('hide',r);$('#mTop').classList.toggle('hide',!r);closeM();showStep(r?'regBox':(ls('pendph')?'waitBox':'chBox'));$('#rgBackRow').classList.toggle('hide',r)}
+function applyGate(){const r=isReg();['ta3','ta4','ta5'].forEach(i=>$('#'+i).classList.toggle('hide',!r));$('#auth .tabs').classList.toggle('hide',r);$('#mTop').classList.toggle('hide',!r);document.body.classList.toggle('locked',!r);closeM();showStep(r?'regBox':(ls('pendph')?'waitBox':'chBox'));$('#rgBackRow').classList.toggle('hide',r)}
 function showStep(n){['chBox','lkBox','regBox','waitBox'].forEach(i=>$('#'+i).classList.toggle('hide',i!==n));if(n==='lkBox'){$('#lkErr').textContent='';$('#lkToReg').classList.add('hide')}}
 async function phHash(p){const d=digits(p).slice(-10),t='kharouf:'+d;
   try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
   catch(e){let h=5381;for(const c of t)h=((h<<5)+h+c.charCodeAt(0))>>>0;return 'x'+h.toString(16)}}
+let anonP=null;
+function anon(){if(!auth)return Promise.resolve(null);if(auth.currentUser)return Promise.resolve(auth.currentUser);
+  return anonP||(anonP=auth.signInAnonymously().then(c=>c.user).catch(()=>null).finally(()=>{anonP=null}))}
+async function claimPh(ps){
+  claimPh.code='';const u=await anon();if(!u||!fs){claimPh.code='nouser';return null}
+  for(const p of ps){try{await fs.collection('claims').doc(u.uid).set({h:await phHash(p),ts:Date.now()});return p}catch(e){claimPh.code=e.code||'err'}}
+  return null}
+async function ensureClaim(){
+  if(!isReg()||!fs)return;
+  const ps=(ls('myph')||'').split(',').filter(p=>digits(p).length>=8);
+  if(!ps.length){ls('reg','');applyGate();authTab(1);toast('اكتب رقم تليفونك عشان تدخل');return}
+  const p=await claimPh(ps);
+  if(p)startPub();else if(claimPh.code==='permission-denied'){ls('reg','');applyGate();authTab(1)}}
 async function checkApproval(manual){
   const ps=(ls('pendph')||'').split(',').filter(p=>digits(p).length>=8);if(!ps.length||!fs)return;
-  try{for(const p of ps){const d=await fs.collection('pub_reg').doc(await phHash(p)).get();
-      if(d.exists){ls('myph',p);ls('pendph','');ls('pendnm','');ls('reg','1');applyGate();authTab(3);toast('اتقبلت ✓ أهلاً بيك 🌹');return}}
-    if(manual)toast('الخادم لسه ماوافقش، استنى شوية')}
-  catch(e){if(manual)toast('حصلت مشكلة، جرب تاني')}}
-function renderWait(){$('#waitTx').textContent='طلب انضمام «'+(ls('pendnm')||'')+'» اتبعت للخادم. أول ما يوافق عليه هتقدر تدخل وتشوف الإعلانات والمتابعة وإنجازاتك 🌹'}
+  const p=await claimPh(ps);
+  if(p){ls('myph',p);ls('pendph','');ls('pendnm','');ls('reg','1');applyGate();startPub();authTab(3);toast('اتقبلت ✓ أهلاً بيك 🌹');return}
+  if(manual)toast(claimPh.code==='permission-denied'?'الخادم لسه ماوافقش، استنى شوية':'حصلت مشكلة، جرب تاني')}
+function renderWait(){$('#waitTx').textContent='طلب انضمام «'+(ls('pendnm')||'')+'» اتبعت للخادم. كل حاجة في التطبيق (الإعلانات والمتابعة وإنجازاتك) مقفولة لحد ما الخادم يوافق، وأول ما يوافق هتتفتح لوحدها 🌹'}
 function openM(){$('#mDrawer').classList.add('open');$('#mOv').classList.remove('hide')}
 function closeM(){$('#mDrawer').classList.remove('open');$('#mOv').classList.add('hide')}
 
 /* ---------- الدخول والتسجيل ---------- */
 const MT={1:'تسجيل مخدوم جديد',2:'دخول الخدام',3:'الإعلانات',4:'المتابعة',5:'المواظبة',6:'إنجازاتي 💪🏻'};
-function authTab(n){[1,2,3,4,5,6].forEach(i=>{$('#a'+i).classList.toggle('hide',i!==n);const t=$('#ta'+i);if(t)t.classList.toggle('on',i===n)});document.querySelectorAll('.mt').forEach(b=>b.classList.toggle('on',+b.dataset.t===n));$('#mTitle').textContent=MT[n];closeM();if(n===6)renderAch()}
+function authTab(n){if(!isReg()&&n>=3)n=1;[1,2,3,4,5,6].forEach(i=>{$('#a'+i).classList.toggle('hide',i!==n);const t=$('#ta'+i);if(t)t.classList.toggle('on',i===n)});document.querySelectorAll('.mt').forEach(b=>b.classList.toggle('on',+b.dataset.t===n));$('#mTitle').textContent=MT[n];closeM();if(n===6)renderAch()}
 $('#ta1').onclick=()=>authTab(1);$('#ta2').onclick=()=>authTab(2);$('#ta3').onclick=()=>authTab(3);$('#ta4').onclick=()=>authTab(4);$('#ta5').onclick=()=>authTab(5);applyGate();authTab(isReg()?3:1);
 document.querySelectorAll('.mt').forEach(b=>b.onclick=()=>authTab(+b.dataset.t));$('#mMenu').onclick=openM;$('#mClose').onclick=closeM;$('#mOv').onclick=closeM;
 $('#waitChk').onclick=()=>checkApproval(true);$('#waitCancel').onclick=()=>{ls('pendph','');ls('pendnm','');showStep('chBox')};
 if(!isReg()&&ls('pendph')){renderWait();checkApproval()}
+setInterval(()=>{if(!isReg()&&ls('pendph'))checkApproval()},15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!isReg()&&ls('pendph'))checkApproval()});
 $('#chOld').onclick=()=>{showStep('lkBox');$('#lkPh').focus()};
 $('#chNew').onclick=()=>showStep('regBox');
 $('#lkBack').onclick=()=>showStep('chBox');
@@ -414,13 +435,14 @@ $('#lkToReg').onclick=()=>{$('#rp').value=$('#lkPh').value.trim();showStep('regB
 $('#lkGo').onclick=async()=>{const e=$('#lkErr');e.textContent='';$('#lkToReg').classList.add('hide');const p=$('#lkPh').value.trim();
   if(digits(p).length<8){e.textContent='اكتب رقم التليفون صح';return}
   if(!fs){e.textContent='مفيش اتصال دلوقتي';return}
-  try{const d=await fs.collection('pub_reg').doc(await phHash(p)).get();
-    if(d.exists){ls('reg','1');ls('myph',p);$('#lkPh').value='';applyGate();authTab(3)}
+  try{const ok=await claimPh([p]);
+    if(ok){ls('reg','1');ls('myph',p);$('#lkPh').value='';applyGate();startPub();authTab(3)}
+    else if(claimPh.code!=='permission-denied')throw 0;
     else{e.textContent='رقمك مش موجود. راجعه تاني، أو سجّل بياناتك من الأول.';$('#lkToReg').classList.remove('hide')}}
   catch(x){e.textContent='حصلت مشكلة، جرب تاني'}};
 $('#lkPh').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lkGo').click()});
 $('#rsend').onclick=async()=>{
-  if(!fs)return;
+  if(!fs)return;await anon();
   const name=$('#rn').value.trim(),phone=$('#rp').value.trim(),address=$('#ra').value.trim();
   if(!name||digits(phone).length<8||!address){$('#rerr').textContent='املا الاسم والتليفون والعنوان';return}
   const birth=getBirth('rb');
@@ -446,8 +468,8 @@ const st={date:today(),adate:today(),srv:'',q:'',f:'left'};
 const byCode=c=>members.find(m=>m.code&&parseInt(m.code,10)===parseInt(digits(c),10));
 
 if(auth)auth.onAuthStateChanged(u=>{
-  if(u&&u.email===SRV_EMAIL){$('#auth').classList.add('hide');$('#app').classList.remove('hide');isSrv=true;start();renderAnn()}
-  else{isSrv=false;if(u)auth.signOut();stop();closeDrawer();renderAnn();$('#app').classList.add('hide');$('#auth').classList.remove('hide');$('#pw').value=''}
+  if(u&&u.email===SRV_EMAIL){$('#auth').classList.add('hide');$('#app').classList.remove('hide');isSrv=true;document.body.classList.remove('locked');start();startPub();renderAnn()}
+  else{isSrv=false;document.body.classList.toggle('locked',!isReg());if(u&&!u.isAnonymous)auth.signOut();stop();pubUn.splice(0).forEach(f=>f());closeDrawer();renderAnn();$('#app').classList.add('hide');$('#auth').classList.remove('hide');$('#pw').value='';if(!u)anon();else if(isReg())ensureClaim()}
 });
 function stop(){unsubs.forEach(f=>f());unsubs=[];if(unsubV){unsubV();unsubV=null}members=[];trash=[];pending=[];visits={};attAll=[];likesAll=[];loadedM=false;loadedA=false}
 function start(){
@@ -1048,7 +1070,8 @@ $('#pushBtn').onclick=async()=>{
 const OS_DASH='https://dashboard.onesignal.com/apps/fed5ce39-5d66-479b-9dfe-d85e4a251812/notifications';
 
 
-if(fs)fs.collection('announcements').orderBy('ts','desc').limit(20).onSnapshot(s=>{annErr=false;anns=s.docs.map(d=>Object.assign({id:d.id},d.data()));renderAnn()},()=>{annErr=true;renderAnn()});
+const pubUn=[];const P=(q,a,b)=>pubUn.push(q.onSnapshot(a,b));
+function startPubA(){if(!fs)return;P(fs.collection('announcements').orderBy('ts','desc').limit(20),s=>{annErr=false;anns=s.docs.map(d=>Object.assign({id:d.id},d.data()));renderAnn()},()=>{annErr=true;renderAnn()})}
 renderAnn();
 
 /* ---------- نشر المتابعة والمواظبة للمخدومين (قراءة فقط) ---------- */
@@ -1099,14 +1122,15 @@ function renderPubStreak(){
   else if(!pubStr.length)b.append(el('div',{class:'box mut'},'لسه مفيش حد حضر 4 جمعات ورا بعض.'));
   pubStr.forEach(x=>b.append(el('div',{class:'box m done'},el('span',{class:'nm'},x.n),el('div',{class:'st'},'🏅 حضر '+x.c+' جمعات ورا بعض'))));
 }
-if(fs){
-  fs.collection('pub_followup').orderBy('date','desc').limit(12).onSnapshot(s=>{pubFu=s.docs.map(d=>d.data()).filter(d=>d.v===2);renderPubFu()},()=>{});
-  fs.collection('pub_meta').doc('period').onSnapshot(s=>{if(s.exists&&/^\d{4}-\d{2}$/.test(s.data().start||''))cm=s.data().start;periodLoaded=true;$('#cmon').value=cm;renderFu();renderRank();syncPubPoints()},()=>{});
-  fs.collection('pub_meta').doc('points').onSnapshot(s=>{pubPts=s.exists?s.data():null;if(!$('#a6').classList.contains('hide'))renderAch()},()=>{});
-  fs.collection('pub_meta').doc('board').onSnapshot(s=>{pubBoard=s.exists?s.data():{};boardShown=!!pubBoard.shown;boardLoaded=true;if(!$('#a6').classList.contains('hide'))renderAch();renderRank();syncPubPoints()},()=>{});
-  fs.collection('pub_meta').doc('likes').onSnapshot(s=>{pubLk=s.exists?(s.data().counts||{}):{};renderAnn()},()=>{});
-  fs.collection('pub_meta').doc('streak').onSnapshot(s=>{pubErr=false;pubStr=s.exists?(s.data().list||[]):[];renderPubStreak()},()=>{pubErr=true;renderPubStreak()});
+function startPubB(){if(!fs)return;
+  P(fs.collection('pub_followup').orderBy('date','desc').limit(12),s=>{pubFu=s.docs.map(d=>d.data()).filter(d=>d.v===2);renderPubFu()},()=>{});
+  P(fs.collection('pub_meta').doc('period'),s=>{if(s.exists&&/^\d{4}-\d{2}$/.test(s.data().start||''))cm=s.data().start;periodLoaded=true;$('#cmon').value=cm;renderFu();renderRank();syncPubPoints()},()=>{});
+  P(fs.collection('pub_meta').doc('points'),s=>{pubPts=s.exists?s.data():null;if(!$('#a6').classList.contains('hide'))renderAch()},()=>{});
+  P(fs.collection('pub_meta').doc('board'),s=>{pubBoard=s.exists?s.data():{};boardShown=!!pubBoard.shown;boardLoaded=true;if(!$('#a6').classList.contains('hide'))renderAch();renderRank();syncPubPoints()},()=>{});
+  P(fs.collection('pub_meta').doc('likes'),s=>{pubLk=s.exists?(s.data().counts||{}):{};renderAnn()},()=>{});
+  P(fs.collection('pub_meta').doc('streak'),s=>{pubErr=false;pubStr=s.exists?(s.data().list||[]):[];renderPubStreak()},()=>{pubErr=true;renderPubStreak()});
 }
+function startPub(){pubUn.splice(0).forEach(f=>f());startPubA();startPubB()}
 renderPubFu();renderPubStreak();
 
 /* مزامنة تلقائية: أي خادم يفتح التطبيق، أرقام المخدومين بتتسجل في قايمة الإعلانات */
