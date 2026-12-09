@@ -208,6 +208,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <button class="di" id="t3">👥 المخدومين</button>
     <button class="di" id="t5">📢 الإعلانات</button>
     <button class="di" id="t7">❤️ الإعجابات</button>
+    <button class="di" id="pushBtn2">🔔 فعّل الإشعارات على جهازي</button>
     <button class="di" id="t8">🔔 طلبات الانضمام</button>
     <button class="di" id="t9">🏆 ترتيب النقاط</button>
     <button class="b rd" id="out" style="width:100%;margin-top:14px">خروج</button>
@@ -1119,11 +1120,11 @@ function openWaBox(reset){
 $('#an_wa').onclick=()=>openWaBox(true);
 /* ---------- إشعارات OneSignal ---------- */
 function showPushBtn(){
-  const b=$('#pushBtn');if(!b||!window.__OS)return;
+  if(!window.__OS)return;
   let ok=false;try{ok=window.__OS.Notifications.permission===true}catch(e){}
-  b.classList.toggle('hide',ok);
+  ['#pushBtn','#pushBtn2'].forEach(i=>{const b=$(i);if(b)b.classList.toggle('hide',ok)});
 }
-$('#pushBtn').onclick=async()=>{
+$('#pushBtn2').onclick=$('#pushBtn').onclick=async()=>{
   const O=window.__OS;if(!O){toast(window.__OSerr?'الإشعارات مش شغالة: '+window.__OSerr:'الإشعارات لسه بتتحمّل أو متمنوعة (مانع إعلانات؟)، جرب تاني بعد ثواني');return}
   try{
     if(!O.Notifications.isPushSupported()){toast('على الآيفون لازم تثبّت التطبيق على الشاشة الرئيسية الأول');return}
