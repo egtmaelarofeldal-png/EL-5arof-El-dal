@@ -74,6 +74,15 @@ table.ft{border-collapse:collapse;width:100%;min-width:500px;font-size:14px}
 .tot{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 2px;text-align:center}
 .tot b{display:block;font-size:22px;line-height:1.2;color:var(--ok)}
 .tot span{font-size:12px;color:var(--mut)}
+.chw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px 4px;direction:ltr}
+.chw svg{display:block}
+.chw .ax{stroke:var(--line);stroke-width:1}
+.chw .ln{fill:none;stroke:var(--gold);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.chw .ar{fill:var(--gold);opacity:.15}
+.chw .dt{fill:var(--card);stroke:var(--red);stroke-width:3}
+.chw .dt.last{fill:var(--red)}
+.chw text{font-family:Cairo,Tahoma,Arial,sans-serif;fill:var(--mut);font-size:12px}
+.chw text.v{fill:var(--ink);font-weight:700;font-size:13px}
 .tot i{display:block;font-size:11px;font-style:normal;color:var(--mut)}
 .ft td.sm{font-weight:700;white-space:nowrap;font-size:13px;color:var(--warn)}
 .ft td.sm.all{color:var(--ok)}
@@ -211,6 +220,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <button class="di" id="pushBtn2">🔔 فعّل الإشعارات على جهازي</button>
     <button class="di" id="t8">🔔 طلبات الانضمام</button>
     <button class="di" id="t9">🏆 ترتيب النقاط</button>
+    <button class="di" id="t11">📊 إحصائية حضور الاجتماع</button>
     <button class="b rd" id="out" style="width:100%;margin-top:14px">خروج</button>
   </nav>
 
@@ -291,6 +301,18 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <div id="rkList"></div>
   </div>
 
+  <div id="p11" class="hide">
+    <div class="box">
+      <label class="mut">المدة المعروضة</label>
+      <select id="stRange"><option value="8">آخر 8 اجتماعات</option><option value="12" selected>آخر 12 اجتماع</option><option value="26">آخر 26 اجتماع</option><option value="0">كل الاجتماعات</option></select>
+    </div>
+    <div class="tots" id="stTot"></div>
+    <div class="big" style="margin-top:8px">📈 عدد الحاضرين في كل اجتماع</div>
+    <div class="chw" id="stChart"></div>
+    <div class="mut" style="margin:6px 0">الرقم = عدد اللي اتسجل لهم حضور في تاب «الحضور» للجمعة دي. أي حضور اتسجل في أيام الأسبوع بيتحسب للجمعة اللي قبله (بغض النظر عن حضور الصلاة).</div>
+    <div class="big" style="margin-top:12px">تفاصيل كل اجتماع</div>
+    <div id="stList"></div>
+  </div>
   <div id="p4" class="hide">
     <div class="box mut">اللي حضر <b>4 جمعات ورا بعض أو أكتر</b> بيظهر هنا. المواظبة بتتحسب على يوم الجمعة بس، وأي غياب بيقطع العدّ ويبدأ من جديد.</div>
     <div class="big" id="s4t"></div><div id="s4"></div>
@@ -498,12 +520,12 @@ function resyncPubFuAll(){
   const ds=new Set();members.forEach(m=>Object.keys(m.fu||{}).forEach(k=>{if(/^d\d{8}$/.test(k))ds.add(k.slice(1,5)+'-'+k.slice(5,7)+'-'+k.slice(7,9))}));
   [...ds].sort().reverse().slice(0,12).forEach(d=>syncPubFu(d));
 }
-function renderAll(){clearTimeout(autoApprove.t);autoApprove.t=setTimeout(autoApprove,4000);computeStreaks();renderVisit();renderAtt();renderMembers();renderFu();renderLikes();syncPubStreak();resyncPubFuAll();renderPending();renderRank();backfillVisits();syncPubPoints();if(profId&&!$('#p10').classList.contains('hide'))renderProfile()}
-const TT={1:'الافتقاد',2:'الحضور',3:'المخدومين',4:'المواظبة',5:'الإعلانات',6:'المتابعة وحضور الصلاة والاجتماع',7:'الإعجابات',8:'طلبات الانضمام',9:'ترتيب النقاط'};
+function renderAll(){clearTimeout(autoApprove.t);autoApprove.t=setTimeout(autoApprove,4000);computeStreaks();renderVisit();renderAtt();renderMembers();renderFu();renderLikes();syncPubStreak();resyncPubFuAll();renderPending();renderRank();renderStats();backfillVisits();syncPubPoints();if(profId&&!$('#p10').classList.contains('hide'))renderProfile()}
+const TT={1:'الافتقاد',2:'الحضور',3:'المخدومين',4:'المواظبة',5:'الإعلانات',6:'المتابعة وحضور الصلاة والاجتماع',7:'الإعجابات',8:'طلبات الانضمام',9:'ترتيب النقاط',11:'إحصائية حضور الاجتماع'};
 function openDrawer(){$('#drawer').classList.add('open');$('#ov').classList.remove('hide')}
 function closeDrawer(){$('#drawer').classList.remove('open');$('#ov').classList.add('hide')}
-function tab(n){$('#p10').classList.add('hide');[1,2,3,4,5,6,7,8,9].forEach(i=>{$('#p'+i).classList.toggle('hide',i!==n);$('#t'+i).classList.toggle('on',i===n)});$('#curTitle').textContent=TT[n];closeDrawer();scrollTo(0,0)}
-[1,2,3,4,5,6,7,8,9].forEach(i=>$('#t'+i).onclick=()=>tab(i));
+function tab(n){$('#p10').classList.add('hide');[1,2,3,4,5,6,7,8,9,11].forEach(i=>{$('#p'+i).classList.toggle('hide',i!==n);$('#t'+i).classList.toggle('on',i===n)});$('#curTitle').textContent=TT[n];closeDrawer();scrollTo(0,0)}
+[1,2,3,4,5,6,7,8,9,11].forEach(i=>$('#t'+i).onclick=()=>tab(i));
 $('#menuBtn').onclick=openDrawer;$('#dclose').onclick=closeDrawer;$('#ov').onclick=closeDrawer;
 addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
 const meName=()=>{const n=$('#me').value.trim();if(!n){toast('اكتب اسمك الأول');openDrawer();$('#me').focus()}else ls('me',n);return n};
@@ -631,6 +653,57 @@ function renderStreak(){
   l.forEach(m=>a.append(streakCard(m,streakMap[m.id],true)));
   nr.forEach(m=>b.append(streakCard(m,3,false)));
 }
+
+/* ---------- إحصائية حضور الاجتماع (للخدام بس) ---------- */
+function meetStats(){
+  const by={};
+  attAll.forEach(a=>{if(!isDate(a.date))return;const f=prevFri(a.date);(by[f]=by[f]||new Set()).add(a.mid)}); /* أي حضور في أيام الأسبوع بيتحسب للجمعة اللي قبله */
+  return Object.keys(by).sort().map(d=>({d,n:by[d].size}));
+}
+function shortD(d){const [,m,x]=d.split('-');return +x+'/'+ +m}
+function renderStats(){
+  const box=$('#stChart');if(!box)return;
+  let all=meetStats();
+  const lim=+$('#stRange').value;
+  const rows=lim?all.slice(-lim):all;
+  const tot=$('#stTot');tot.textContent='';
+  const lst=$('#stList');lst.textContent='';box.textContent='';
+  if(!rows.length){box.append(el('div',{class:'mut',style:'padding:14px;direction:rtl'},'لسه مفيش حضور متسجل.'));return}
+  const ns=rows.map(r=>r.n),mx=Math.max(...ns),avg=Math.round(sum(ns)/ns.length*10)/10;
+  const best=rows.find(r=>r.n===mx),last=rows[rows.length-1],prev=rows[rows.length-2];
+  const diff=prev?last.n-prev.n:0;
+  const T=(v,l,sub)=>el('div',{class:'tot'},el('b',{},String(v)),el('span',{},l),sub?el('i',{},sub):null);
+  tot.append(
+    T(last.n,'آخر اجتماع',fdate(last.d).split('،').pop().trim()+(prev?' ('+(diff>0?'+':'')+diff+' عن اللي قبله)':'')),
+    T(avg,'المتوسط','في '+rows.length+' اجتماع'),
+    T(mx,'أعلى حضور',shortD(best.d)),
+    T(members.length,'عدد المخدومين المسجلين'));
+  /* الرسم */
+  const W=Math.max(320,rows.length*56+40),H=240,L=30,R=16,T0=26,B=46,iw=W-L-R,ih=H-T0-B;
+  const top=Math.max(5,Math.ceil(mx/5)*5);
+  const x=i=>rows.length===1?L+iw/2:L+i*(iw/(rows.length-1));
+  const y=v=>T0+ih-(v/top)*ih;
+  const NS='http://www.w3.org/2000/svg';
+  const mk=(t,a,tx)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!=null)e.textContent=tx;return e};
+  const svg=mk('svg',{width:W,height:H,viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'رسم بياني لعدد الحاضرين في كل اجتماع'});
+  for(let g=0;g<=4;g++){const v=top/4*g,yy=y(v);svg.append(mk('line',{x1:L,x2:W-R,y1:yy,y2:yy,class:'ax'}));svg.append(mk('text',{x:L-6,y:yy+4,'text-anchor':'end'},String(Math.round(v*10)/10)))}
+  const pts=rows.map((r,i)=>x(i)+','+y(r.n)).join(' ');
+  if(rows.length>1)svg.append(mk('polygon',{points:x(0)+','+y(0)+' '+pts+' '+x(rows.length-1)+','+y(0),class:'ar'}));
+  if(rows.length>1)svg.append(mk('polyline',{points:pts,class:'ln'}));
+  rows.forEach((r,i)=>{
+    svg.append(mk('circle',{cx:x(i),cy:y(r.n),r:5,class:'dt'+(i===rows.length-1?' last':'')}));
+    svg.append(mk('text',{x:x(i),y:y(r.n)-12,'text-anchor':'middle',class:'v'},String(r.n)));
+    svg.append(mk('text',{x:x(i),y:H-B+18,'text-anchor':'middle'},shortD(r.d)));
+  });
+  box.append(svg);
+  requestAnimationFrame(()=>{box.scrollLeft=box.scrollWidth});
+  /* القائمة (الأحدث فوق) */
+  rows.slice().reverse().forEach(r=>{
+    const pc=Math.min(100,mx?r.n/mx*100:0);
+    lst.append(el('div',{class:'srv',style:'cursor:default'},el('b',{style:'min-width:150px'},fdate(r.d)),el('div',{class:'bar'},el('i',{style:'width:'+pc+'%'})),el('span',{style:'min-width:36px;color:var(--ink);font-weight:700'},String(r.n))));
+  });
+}
+$('#stRange').onchange=renderStats;
 function renderAtt(){
   renderStreak();
   const pset=new Set(attAll.filter(a=>a.date===st.adate).map(a=>a.mid));
