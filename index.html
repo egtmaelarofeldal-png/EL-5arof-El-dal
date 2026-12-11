@@ -77,10 +77,8 @@ table.ft{border-collapse:collapse;width:100%;min-width:500px;font-size:14px}
 .chw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px 4px;direction:ltr}
 .chw svg{display:block}
 .chw .ax{stroke:var(--line);stroke-width:1}
-.chw .ln{fill:none;stroke:var(--gold);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-.chw .ar{fill:var(--gold);opacity:.15}
-.chw .dt{fill:var(--card);stroke:var(--red);stroke-width:3}
-.chw .dt.last{fill:var(--red)}
+.chw .br{fill:var(--gold)}
+.chw .br.last{fill:var(--red)}
 .chw text{font-family:Cairo,Tahoma,Arial,sans-serif;fill:var(--mut);font-size:12px}
 .chw text.v{fill:var(--ink);font-weight:700;font-size:13px}
 .tot i{display:block;font-size:11px;font-style:normal;color:var(--mut)}
@@ -309,7 +307,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
     <div class="tots" id="stTot"></div>
     <div class="big" style="margin-top:8px">📈 عدد الحاضرين في كل اجتماع</div>
     <div class="chw" id="stChart"></div>
-    <div class="mut" style="margin:6px 0">الرقم = عدد اللي اتسجل لهم حضور في تاب «الحضور» للجمعة دي. أي حضور اتسجل في أيام الأسبوع بيتحسب للجمعة اللي قبله (بغض النظر عن حضور الصلاة).</div>
+    <div class="mut" style="margin:6px 0">الرقم = عدد اللي اتسجل لهم حضور في تاب «الحضور» للجمعة دي (العد بادئ من أول جمعة 11/12/2026). أي حضور اتسجل في أيام الأسبوع بيتحسب للجمعة اللي قبله (بغض النظر عن حضور الصلاة).</div>
     <div class="big" style="margin-top:12px">تفاصيل كل اجتماع</div>
     <div id="stList"></div>
   </div>
@@ -655,45 +653,48 @@ function renderStreak(){
 }
 
 /* ---------- إحصائية حضور الاجتماع (للخدام بس) ---------- */
+const STATS_START='2026-12-11'; /* العد بيبدأ من الجمعة دي (أي حضور قبلها مش بيتحسب) */
 function meetStats(){
   const by={};
-  attAll.forEach(a=>{if(!isDate(a.date))return;const f=prevFri(a.date);(by[f]=by[f]||new Set()).add(a.mid)}); /* أي حضور في أيام الأسبوع بيتحسب للجمعة اللي قبله */
+  attAll.forEach(a=>{if(!isDate(a.date))return;const f=prevFri(a.date); /* أي حضور في أيام الأسبوع بيتحسب للجمعة اللي قبله */
+    if(f<STATS_START)return;(by[f]=by[f]||new Set()).add(a.mid)});
+  const cur=prevFri(today());if(cur>=STATS_START&&!by[cur])by[cur]=new Set(); /* الجمعة الحالية بتظهر حتى لو لسه صفر */
   return Object.keys(by).sort().map(d=>({d,n:by[d].size}));
 }
 function shortD(d){const [,m,x]=d.split('-');return +x+'/'+ +m}
 function renderStats(){
   const box=$('#stChart');if(!box)return;
-  let all=meetStats();
+  const all=meetStats();
   const lim=+$('#stRange').value;
   const rows=lim?all.slice(-lim):all;
   const tot=$('#stTot');tot.textContent='';
   const lst=$('#stList');lst.textContent='';box.textContent='';
-  if(!rows.length){box.append(el('div',{class:'mut',style:'padding:14px;direction:rtl'},'لسه مفيش حضور متسجل.'));return}
-  const ns=rows.map(r=>r.n),mx=Math.max(...ns),avg=Math.round(sum(ns)/ns.length*10)/10;
+  if(!rows.length){box.append(el('div',{class:'mut',style:'padding:14px;direction:rtl'},'العد بيبدأ من '+fdate(STATS_START)+'.'));return}
+  const ns=rows.map(r=>r.n),mx=Math.max(...ns),pos=ns.filter(v=>v>0);
+  const avg=pos.length?Math.round(sum(pos)/pos.length*10)/10:0;
   const best=rows.find(r=>r.n===mx),last=rows[rows.length-1],prev=rows[rows.length-2];
   const diff=prev?last.n-prev.n:0;
   const T=(v,l,sub)=>el('div',{class:'tot'},el('b',{},String(v)),el('span',{},l),sub?el('i',{},sub):null);
   tot.append(
-    T(last.n,'آخر اجتماع',fdate(last.d).split('،').pop().trim()+(prev?' ('+(diff>0?'+':'')+diff+' عن اللي قبله)':'')),
-    T(avg,'المتوسط','في '+rows.length+' اجتماع'),
-    T(mx,'أعلى حضور',shortD(best.d)),
+    T(last.n,'آخر اجتماع',shortD(last.d)+(prev?' ('+(diff>0?'+':'')+diff+' عن اللي قبله)':'')),
+    T(avg,'المتوسط','في '+pos.length+' اجتماع'),
+    T(mx,'أعلى حضور',mx?shortD(best.d):'-'),
     T(members.length,'عدد المخدومين المسجلين'));
-  /* الرسم */
-  const W=Math.max(320,rows.length*56+40),H=240,L=30,R=16,T0=26,B=46,iw=W-L-R,ih=H-T0-B;
+  /* الرسم: عواميد واقفة جنب بعض */
+  const L=34,R=12,T0=28,B=34,H=240,ih=H-T0-B;
+  const slot=Math.min(90,Math.max(56,(320-L-R)/rows.length)),bw=Math.round(slot*0.6);
+  const W=Math.max(320,L+R+slot*rows.length),off=(W-L-R-slot*rows.length)/2;
   const top=Math.max(5,Math.ceil(mx/5)*5);
-  const x=i=>rows.length===1?L+iw/2:L+i*(iw/(rows.length-1));
   const y=v=>T0+ih-(v/top)*ih;
   const NS='http://www.w3.org/2000/svg';
   const mk=(t,a,tx)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tx!=null)e.textContent=tx;return e};
-  const svg=mk('svg',{width:W,height:H,viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'رسم بياني لعدد الحاضرين في كل اجتماع'});
+  const svg=mk('svg',{width:W,height:H,viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'رسم بياني بعدد الحاضرين في كل اجتماع'});
   for(let g=0;g<=4;g++){const v=top/4*g,yy=y(v);svg.append(mk('line',{x1:L,x2:W-R,y1:yy,y2:yy,class:'ax'}));svg.append(mk('text',{x:L-6,y:yy+4,'text-anchor':'end'},String(Math.round(v*10)/10)))}
-  const pts=rows.map((r,i)=>x(i)+','+y(r.n)).join(' ');
-  if(rows.length>1)svg.append(mk('polygon',{points:x(0)+','+y(0)+' '+pts+' '+x(rows.length-1)+','+y(0),class:'ar'}));
-  if(rows.length>1)svg.append(mk('polyline',{points:pts,class:'ln'}));
   rows.forEach((r,i)=>{
-    svg.append(mk('circle',{cx:x(i),cy:y(r.n),r:5,class:'dt'+(i===rows.length-1?' last':'')}));
-    svg.append(mk('text',{x:x(i),y:y(r.n)-12,'text-anchor':'middle',class:'v'},String(r.n)));
-    svg.append(mk('text',{x:x(i),y:H-B+18,'text-anchor':'middle'},shortD(r.d)));
+    const cx=L+off+slot*i+slot/2,h=(r.n/top)*ih;
+    if(r.n>0)svg.append(mk('rect',{x:cx-bw/2,y:y(r.n),width:bw,height:h,rx:5,class:'br'+(i===rows.length-1?' last':'')}));
+    svg.append(mk('text',{x:cx,y:y(r.n)-7,'text-anchor':'middle',class:'v'},String(r.n)));
+    svg.append(mk('text',{x:cx,y:H-B+18,'text-anchor':'middle'},shortD(r.d)));
   });
   box.append(svg);
   requestAnimationFrame(()=>{box.scrollLeft=box.scrollWidth});
