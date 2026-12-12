@@ -108,6 +108,7 @@ window.OneSignalDeferred.push(async function(OneSignal){
     await OneSignal.init({appId:"fed5ce39-5d66-479b-9dfe-d85e4a251812",safari_web_id:"web.onesignal.auto.37a647a2-1bdc-46a8-a505-4f4cc6400a46",serviceWorkerPath:base.slice(1)+'sw.js',serviceWorkerParam:{scope:base},notifyButton:{enable:false}});
     window.__OS=OneSignal;
     OneSignal.Notifications.addEventListener('permissionChange',()=>{try{showPushBtn()}catch(e){}});
+    try{if(typeof pushBoot==='function')pushBoot()}catch(e){}
     showPushBtn();
   }catch(e){window.__OSerr=String((e&&e.message)||e);console.error('OneSignal',e)}
 });
@@ -427,16 +428,20 @@ async function claimPh(ps){
   claimPh.code='';const u=await anon();if(!u||!fs){claimPh.code='nouser';return null}
   for(const p of ps){try{await fs.collection('claims').doc(u.uid).set({h:await phHash(p),ts:Date.now()});return p}catch(e){claimPh.code=e.code||'err'}}
   return null}
-async function ensureClaim(){
+async function ensureClaim(quiet){
   if(!isReg()||!fs)return;
   const ps=(ls('myph')||'').split(',').filter(p=>digits(p).length>=8);
-  if(!ps.length){ls('reg','');applyGate();authTab(1);toast('اكتب رقم تليفونك عشان تدخل');return}
+  if(!ps.length){setPush(false);ls('reg','');applyGate();authTab(1);toast('اكتب رقم تليفونك عشان تدخل');return}
   const p=await claimPh(ps);
-  if(p)startPub();else if(claimPh.code==='permission-denied'){ls('reg','');applyGate();authTab(1)}}
+  if(p){setPush(true);if(quiet!==true)startPub()}
+  else if(claimPh.code==='permission-denied'){setPush(false);ls('reg','');applyGate();authTab(1)}}
+/* إعادة التحقق من القبول كل ما التطبيق يتفتح تاني وكل 10 دقايق */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&isReg()&&!isSrv)ensureClaim(true)});
+setInterval(()=>{if(!document.hidden&&isReg()&&!isSrv)ensureClaim(true)},600000);
 async function checkApproval(manual){
   const ps=(ls('pendph')||'').split(',').filter(p=>digits(p).length>=8);if(!ps.length||!fs)return;
   const p=await claimPh(ps);
-  if(p){ls('myph',p);ls('pendph','');ls('pendnm','');ls('reg','1');applyGate();startPub();authTab(3);toast('اتقبلت ✓ أهلاً بيك 🌹');return}
+  if(p){ls('myph',p);ls('pendph','');ls('pendnm','');ls('reg','1');setPush(true);applyGate();startPub();authTab(3);toast('اتقبلت ✓ أهلاً بيك 🌹');return}
   if(manual)toast(claimPh.code==='permission-denied'?'الخادم لسه ماوافقش، استنى شوية':'حصلت مشكلة، جرب تاني')}
 function renderWait(){$('#waitTx').textContent='طلب انضمام «'+(ls('pendnm')||'')+'» اتبعت للخادم. كل حاجة في التطبيق (الإعلانات والمتابعة وإنجازاتك) مقفولة لحد ما الخادم يوافق، وأول ما يوافق هتتفتح لوحدها 🌹'}
 function openM(){$('#mDrawer').classList.add('open');$('#mOv').classList.remove('hide')}
@@ -459,7 +464,7 @@ $('#lkGo').onclick=async()=>{const e=$('#lkErr');e.textContent='';$('#lkToReg').
   if(digits(p).length<8){e.textContent='اكتب رقم التليفون صح';return}
   if(!fs){e.textContent='مفيش اتصال دلوقتي';return}
   try{const ok=await claimPh([p]);
-    if(ok){ls('reg','1');ls('myph',p);$('#lkPh').value='';applyGate();startPub();authTab(3)}
+    if(ok){ls('reg','1');ls('myph',p);setPush(true);$('#lkPh').value='';applyGate();startPub();authTab(3)}
     else if(claimPh.code!=='permission-denied')throw 0;
     else{e.textContent='رقمك مش موجود. راجعه تاني، أو سجّل بياناتك من الأول.';$('#lkToReg').classList.remove('hide')}}
   catch(x){e.textContent='حصلت مشكلة، جرب تاني'}};
@@ -491,8 +496,8 @@ const st={date:today(),adate:today(),srv:'',q:'',f:'left'};
 const byCode=c=>members.find(m=>m.code&&parseInt(m.code,10)===parseInt(digits(c),10));
 
 if(auth)auth.onAuthStateChanged(u=>{
-  if(u&&u.email===SRV_EMAIL){$('#auth').classList.add('hide');$('#app').classList.remove('hide');isSrv=true;document.body.classList.remove('locked');start();startPub();renderAnn()}
-  else{isSrv=false;document.body.classList.toggle('locked',!isReg());if(u&&!u.isAnonymous)auth.signOut();stop();pubUn.splice(0).forEach(f=>f());closeDrawer();renderAnn();$('#app').classList.add('hide');$('#auth').classList.remove('hide');$('#pw').value='';if(!u)anon();else if(isReg())ensureClaim()}
+  if(u&&u.email===SRV_EMAIL){$('#auth').classList.add('hide');$('#app').classList.remove('hide');isSrv=true;setPush(true);document.body.classList.remove('locked');start();startPub();renderAnn()}
+  else{isSrv=false;document.body.classList.toggle('locked',!isReg());if(u&&!u.isAnonymous)auth.signOut();stop();pubUn.splice(0).forEach(f=>f());closeDrawer();renderAnn();$('#app').classList.add('hide');$('#auth').classList.remove('hide');$('#pw').value='';if(!u)anon();else if(isReg())ensureClaim();else setPush(false)}
 });
 function stop(){unsubs.forEach(f=>f());unsubs=[];if(unsubV){unsubV();unsubV=null}members=[];trash=[];pending=[];visits={};attAll=[];likesAll=[];loadedM=false;loadedA=false}
 function start(){
@@ -1193,16 +1198,42 @@ function openWaBox(reset){
 }
 $('#an_wa').onclick=()=>openWaBox(true);
 /* ---------- إشعارات OneSignal ---------- */
+/* الإشعارات لا تصل إلا للمسجّل والمقبول (pushOk): true = مقبول، false = غير مقبول/محذوف، null = لسه معروفش */
+let pushOk=null,pushBusy=false,pushAgain=false;
+function setPush(v){pushOk=v;pushApply()}
+function pushBoot(){try{if(pushOk===null&&!isReg()&&!isSrv)pushOk=false}catch(e){}pushApply()}
+async function pushApply(){
+  const O=window.__OS;if(!O||pushOk===null)return;
+  if(pushBusy){pushAgain=true;return}
+  pushBusy=true;
+  try{
+    const S=O.User.PushSubscription;
+    if(pushOk){
+      let h='';try{const p=(ls('myph')||'').split(',')[0];if(digits(p).length>=8)h=await phHash(p)}catch(e){}
+      if(h&&pushApply.h!==h){try{await O.login(h);pushApply.h=h}catch(e){}}
+      O.User.addTag('ok','1');
+      if(O.Notifications.permission===true&&S.optedIn===false)await S.optIn();
+    }else{
+      O.User.addTag('ok','0');
+      if(S.optedIn!==false)await S.optOut();
+    }
+  }catch(e){console.error('push',e)}
+  pushBusy=false;
+  if(pushAgain){pushAgain=false;pushApply()}
+  try{showPushBtn()}catch(e){}
+}
 function showPushBtn(){
   if(!window.__OS)return;
-  let ok=false;try{ok=window.__OS.Notifications.permission===true}catch(e){}
-  ['#pushBtn','#pushBtn2'].forEach(i=>{const b=$(i);if(b)b.classList.toggle('hide',ok)});
+  let ok=false;try{ok=window.__OS.Notifications.permission===true&&window.__OS.User.PushSubscription.optedIn!==false}catch(e){}
+  const hide=pushOk!==true||ok;
+  ['#pushBtn','#pushBtn2'].forEach(i=>{const b=$(i);if(b)b.classList.toggle('hide',hide)});
 }
 $('#pushBtn2').onclick=$('#pushBtn').onclick=async()=>{
   const O=window.__OS;if(!O){toast(window.__OSerr?'الإشعارات مش شغالة: '+window.__OSerr:'الإشعارات لسه بتتحمّل أو متمنوعة (مانع إعلانات؟)، جرب تاني بعد ثواني');return}
+  if(pushOk!==true){toast('الإشعارات للمخدومين المقبولين بس');return}
   try{
     if(!O.Notifications.isPushSupported()){toast('على الآيفون لازم تثبّت التطبيق على الشاشة الرئيسية الأول');return}
-    await O.Notifications.requestPermission();showPushBtn();
+    await O.Notifications.requestPermission();await pushApply();showPushBtn();
     if(O.Notifications.permission)toast('اتفعّلت الإشعارات ✓');
   }catch(e){toast('حصلت مشكلة في تفعيل الإشعارات')}
 };
@@ -1322,4 +1353,3 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 </script>
 </body>
 </html>
-
